@@ -4,7 +4,7 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 
 ## Ideas
 
-- [ ] ~~**Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.~~
+- [ ] **Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.
 - [ ] **One workspace for all folders**: every recent folder in the sidebar at once, with Ctrl+P and search across them (the switcher already keeps the list).
 - [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
 - [ ] **Remember the window's size and position** between launches.

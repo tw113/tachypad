@@ -5,7 +5,7 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 ## Ideas
 
 - [ ] ~~**Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.~~
-- [ ] Multiple directories: on tabs or? 
+- [ ] **Multiple directories**: on tabs or? 
 - [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
 - [ ] **Remember the window's size and position** between launches.
 - [ ] **Tasks across the folder**: one view of every unchecked `- [ ]` in all notes; click to jump to it or tick it off there.

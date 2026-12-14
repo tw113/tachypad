@@ -1,4 +1,4 @@
-//! File access for Jot. The folder on disk is the only store: no database,
+//! File access for Tachdown. The folder on disk is the only store: no database,
 //! no index files, nothing written into the folder except the notes themselves.
 //! Paths crossing the bridge are relative to the open folder, with `/` separators.
 
@@ -98,7 +98,7 @@ fn write_note(root: String, path: String, content: String) -> Result<u64, String
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let tmp = target.with_extension("md.jot-tmp");
+    let tmp = target.with_extension("md.tachdown-tmp");
     fs::write(&tmp, content.as_bytes()).map_err(|e| e.to_string())?;
     fs::rename(&tmp, &target).map_err(|e| {
         let _ = fs::remove_file(&tmp);
@@ -159,7 +159,7 @@ fn watch_folder(app: AppHandle, state: State<WatchState>, root: String) -> Resul
             .paths
             .iter()
             .filter_map(|p| to_rel(&emit_root, p))
-            .filter(|rel| !rel.ends_with(".jot-tmp") && !rel.split('/').any(skip_dir))
+            .filter(|rel| !rel.ends_with(".tachdown-tmp") && !rel.split('/').any(skip_dir))
             .collect();
         if !changed.is_empty() {
             let _ = app.emit("folder-changed", changed);
@@ -182,5 +182,5 @@ pub fn run() {
             git::git_status, git::git_sync
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Jot");
+        .expect("error while running Tachdown");
 }

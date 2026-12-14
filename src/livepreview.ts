@@ -209,7 +209,7 @@ class TagBarWidget extends WidgetType {
       input.placeholder = 'tag, then Enter';
       input.setAttribute('aria-label', 'New tag');
       const list = document.createElement('datalist');
-      list.id = 'jot-tags-' + Math.random().toString(36).slice(2);
+      list.id = 'tachdown-tags-' + Math.random().toString(36).slice(2);
       for (const t of this.allTags().filter((t) => !this.tags.includes(t))) {
         const o = document.createElement('option'); o.value = t; list.append(o);
       }

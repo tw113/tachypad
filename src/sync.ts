@@ -37,7 +37,7 @@ export function createSync(host: SyncHost) {
   let autoTimer = 0;
   let statusTimer = 0;
 
-  const autoKey = () => 'jot.autoSync:' + host.root();
+  const autoKey = () => 'tachdown.autoSync:' + host.root();
   const auto = () => localStorage.getItem(autoKey()) === '1';
   const conflicts = () => host.notePaths().filter(isConflictCopy).sort();
   const active = () => !!host.root() && !!status?.repo;
@@ -178,7 +178,7 @@ export function createSync(host: SyncHost) {
       await update(true);
       if (auto() && active()) syncNow();
     },
-    /** A note was saved by Jot. */
+    /** A note was saved by Tachdown. */
     saved() { if (!active()) return; updateSoon(); scheduleAuto(); },
     /** Files changed on disk (another app, or a pull). */
     changed() { if (active() && !syncing) updateSoon(); },

@@ -20,8 +20,8 @@ import {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = {
-  get: (k: string) => localStorage.getItem('jot.' + k),
-  set: (k: string, v: string) => localStorage.setItem('jot.' + k, v),
+  get: (k: string) => localStorage.getItem('tachdown.' + k),
+  set: (k: string, v: string) => localStorage.setItem('tachdown.' + k, v),
 };
 
 // ---------- Theme (applied first so the window opens in the right colors) ----------
@@ -556,4 +556,4 @@ if (last) loadFolder(last);
 else $('welcome').hidden = false;
 
 // Lets the browser test page reach the editor; dropped from production builds.
-if (import.meta.env.DEV) (window as unknown as { jotView: EditorView }).jotView = view;
+if (import.meta.env.DEV) (window as unknown as { tachdownView: EditorView }).tachdownView = view;

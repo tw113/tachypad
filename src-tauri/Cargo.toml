@@ -1,11 +1,11 @@
 [package]
-name = "jot"
+name = "tachdown"
 version = "0.1.0"
 description = "A Markdown notepad for a plain folder on disk"
 edition = "2021"
 
 [lib]
-name = "jot_lib"
+name = "tachdown_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

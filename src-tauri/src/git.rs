@@ -1,6 +1,6 @@
 //! Git sync for a notes folder, by running the git the user already has installed.
 //! Using their git means sign-in works exactly as it does in VS Code or a terminal
-//! (Git Credential Manager, SSH keys); Jot never sees a password or token.
+//! (Git Credential Manager, SSH keys); Tachdown never sees a password or token.
 //!
 //! Sync = commit everything changed in the notes folder, pull --rebase, push.
 //! When the same note was edited on two machines, both versions are kept: the
@@ -39,7 +39,7 @@ pub struct GitStatus {
     /// Commits not yet pushed / not yet pulled (as of the last fetch).
     ahead: u32,
     behind: u32,
-    /// A merge or rebase started outside Jot is unfinished.
+    /// A merge or rebase started outside Tachdown is unfinished.
     busy: bool,
     /// What to call the repository: "owner/name" from the remote, else the repo folder's name.
     repo_name: String,
@@ -237,9 +237,9 @@ fn sync(root: &str) -> Result<SyncResult, String> {
     if !files.is_empty() {
         let names: Vec<&str> = files.iter().map(|f| f.rsplit('/').next().unwrap_or(f)).collect();
         let msg = if names.len() <= 3 {
-            format!("Jot: update {}", names.join(", "))
+            format!("Tachdown: update {}", names.join(", "))
         } else {
-            format!("Jot: update {} notes", names.len())
+            format!("Tachdown: update {} notes", names.len())
         };
         run(root, &["commit", "--quiet", "--no-verify", "-m", &msg, "--", "."])?;
         result.committed = files.len() as u32;
@@ -397,7 +397,7 @@ mod tests {
         assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     }
     fn setup(name: &str, sub: &str) -> Setup {
-        let dir = std::env::temp_dir().join(format!("jot-git-test-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tachdown-git-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         sh(&dir, &["init", "--quiet", "--bare", "-b", "main", "remote.git"]);
@@ -474,7 +474,7 @@ mod tests {
 
     #[test]
     fn not_a_repo_is_reported() {
-        let dir = std::env::temp_dir().join(format!("jot-git-test-norepo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tachdown-git-test-norepo-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         assert!(!status(dir.to_str().unwrap()).repo);
         assert!(sync(dir.to_str().unwrap()).is_err());

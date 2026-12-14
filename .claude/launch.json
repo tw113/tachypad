@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "jot-web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 1420 }
+    { "name": "tachdown-web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 1420 }
   ]
 }

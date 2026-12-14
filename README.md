@@ -1,4 +1,4 @@
-# Jot
+# Tachdown
 
 A small, fast Markdown notes app for Windows. Point it at any folder and it lists the `.md` notes inside; nothing else is added to the folder.
 
@@ -20,9 +20,9 @@ pnpm install
 pnpm tauri dev          # run the app with hot reload
 pnpm typecheck
 cargo test --manifest-path src-tauri/Cargo.toml   # git sync tests (needs git)
-pnpm tauri build --no-bundle   # release build: src-tauri/target/release/jot.exe
+pnpm tauri build --no-bundle   # release build: src-tauri/target/release/tachdown.exe
 ```
 
-The app icon is generated from `src-tauri/app-icon.svg` with `pnpm tauri icon src-tauri/app-icon.svg`.
+The app icon is generated from `src-tauri/app-icon.png` (vector source: `app-icon.svg`) with `pnpm tauri icon src-tauri/app-icon.png`.
 
 On Windows, a long project path can push the Rust build past the 260-character path limit; set `CARGO_TARGET_DIR` to a short folder if linking fails with LNK1104. `.npmrc` uses `node-linker=hoisted` for the same reason.

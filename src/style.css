@@ -1,11 +1,11 @@
 :root {
   --tz: 1; /* text zoom, set from the settings menu and Ctrl +/- */
   /* Colors are set from the active theme by themes.ts; these are the Light defaults. */
-  --bg: #FDFCFA; --ink: #1C1B19; --muted: #6B6862; --faint: #A19D96; --line: #E8E5E0; --soft: #F6F4F1;
-  --hover: #EDEAE5; --accent: #1C1B19; --accent-soft: #E6E2DB; --focus: #3A3833;
-  --btn-bg: #1C1B19; --btn-fg: #FDFCFA; --btn-hover: #36342F; --sel: #E2DED6; --cursor: #1C1B19;
-  --input-bg: #F6F4F1; --input-border: #D9D5CE; --code-bg: #F2EFEA; --quote: #D6D2CA;
-  --widget-bg: #fff; --shadow: #1C1B192E; --ok: #3D7A4E; --warn: #A06A12; --err: #B83A2E;
+  --bg: #FEFEFD; --ink: #141413; --muted: #55524D; --faint: #7A766F; --line: #E6E4E0; --soft: #F7F6F4;
+  --hover: #ECEAE6; --accent: #141413; --accent-soft: #E3E0DA; --focus: #2E2D2A;
+  --btn-bg: #141413; --btn-fg: #FEFEFD; --btn-hover: #2E2D2A; --sel: #DEDBD4; --cursor: #141413;
+  --input-bg: #F7F6F4; --input-border: #D2CEC7; --code-bg: #F2F0EC; --quote: #CCC8C0;
+  --widget-bg: #fff; --shadow: #1414132E; --ok: #3D7A4E; --warn: #A06A12; --err: #B83A2E;
   --find: #F2D27A80; --find-cur: #E8B64C;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;

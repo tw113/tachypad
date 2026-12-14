@@ -2,6 +2,7 @@
 //! no index files, nothing written into the folder except the notes themselves.
 //! Paths crossing the bridge are relative to the open folder, with `/` separators.
 
+mod desktop;
 mod git;
 
 use notify::{RecursiveMode, Watcher};
@@ -281,13 +282,19 @@ fn watch_folder(app: AppHandle, state: State<WatchState>, root: String) -> Resul
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must come first: a second launch just brings the running window forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| desktop::show(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(desktop::global_shortcut_plugin())
         .manage(WatchState::default())
         .manage(git::SyncLock::default())
+        .manage(desktop::HotkeyError::default())
+        .setup(|app| Ok(desktop::setup(app)?))
         .invoke_handler(tauri::generate_handler![
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
             read_theme_file, save_image,
-            git::git_status, git::git_sync
+            git::git_status, git::git_sync,
+            desktop::hotkey_error, desktop::quit_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tachdown");

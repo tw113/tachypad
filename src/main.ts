@@ -878,7 +878,12 @@ handle.addEventListener('dblclick', () => store.set('sideWidth', String(setSideW
 
 // Window controls: the app draws its own title bar (decorations are off in tauri.conf.json).
 const appWindow = getCurrentWindow();
-appWindow.onCloseRequested(async () => { await flushSave(); });
+// Closing hides to the tray; Quit in the tray menu exits (after saving here).
+appWindow.onCloseRequested(async (e) => { e.preventDefault(); await flushSave(); await appWindow.hide(); });
+listen('quit-requested', async () => { await flushSave(); invoke('quit_app'); });
+// Ctrl+Alt+J from anywhere, or New note in the tray menu.
+listen('quick-note', () => { closeMenu(); if (!$('switcher').hidden) closeSwitcher(); if (root) openNote(null); });
+invoke<string | null>('hotkey_error').then((msg) => { if (msg) toast(msg, 8000); });
 $('w-min').addEventListener('click', () => appWindow.minimize());
 $('w-max').addEventListener('click', () => appWindow.toggleMaximize());
 $('w-close').addEventListener('click', () => appWindow.close());

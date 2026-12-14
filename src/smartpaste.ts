@@ -2,11 +2,13 @@
 //  - a URL pasted over selected text links that text: [text](url)
 //  - a URL pasted on its own goes in as-is, then becomes [Page title](url) once the title arrives
 //  - cells copied from Excel (or Sheets, Word, a web table) become a Markdown table
+//  - formatted text from a web page, Word, Outlook or Google Docs becomes Markdown
 // Ctrl+Shift+V pastes the plain text untouched. Nothing happens inside code.
 
 import { syntaxTree } from '@codemirror/language';
 import { EditorState, Extension, StateEffect, StateField } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { htmlToMarkdown, isCodeHtml } from './htmltomd';
 
 export interface SmartPasteOptions {
   /** Start of the page's HTML (at least its <head>), or a rejected promise. */
@@ -106,6 +108,16 @@ async function titleLink(view: EditorView, from: number, url: string, opts: Smar
   view.dispatch({ changes: { from: p.from, to: p.from + url.length, insert: `[${label}](${url})` }, effects, userEvent: 'input.paste.title' });
 }
 
+// ---------- Formatted text ----------
+
+/** Markdown for pasted HTML, or null when it adds nothing over the plain text. */
+export function richMarkdown(text: string, html: string): string | null {
+  const md = htmlToMarkdown(html);
+  if (!md) return null;
+  const flat = (s: string) => s.replace(/\\(?=[\\`*#>+.<-])/g, '').replace(/\s+/g, ' ').trim();
+  return flat(md) === flat(text) ? null : md;
+}
+
 // ---------- The handler ----------
 
 export function smartPaste(opts: SmartPasteOptions): Extension {
@@ -155,6 +167,19 @@ export function smartPaste(opts: SmartPasteOptions): Extension {
           const endLine = state.doc.lineAt(sel.to);
           const after = sel.to === endLine.to ? '\n' : '\n\n';
           const insert = before + toMarkdownTable(rows) + after;
+          view.dispatch({ changes: { from: sel.from, to: sel.to, insert }, selection: { anchor: sel.from + insert.length }, userEvent: 'input.paste', scrollIntoView: true });
+          return true;
+        }
+
+        const md = html && !isCodeHtml(html) ? richMarkdown(text, html) : null;
+        if (md) {
+          e.preventDefault();
+          const startLine = state.doc.lineAt(sel.from), endLine = state.doc.lineAt(sel.to);
+          // Several blocks get lines of their own; a single line goes in where the cursor is.
+          const multi = md.includes('\n');
+          const before = multi && state.sliceDoc(startLine.from, sel.from).trim() ? '\n\n' : '';
+          const after = multi && state.sliceDoc(sel.to, endLine.to).trim() ? '\n\n' : '';
+          const insert = before + md + after;
           view.dispatch({ changes: { from: sel.from, to: sel.to, insert }, selection: { anchor: sel.from + insert.length }, userEvent: 'input.paste', scrollIntoView: true });
           return true;
         }

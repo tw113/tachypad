@@ -47,6 +47,8 @@ const states = new Map<string, EditorState>(); // undo history per note while th
 let raw = store.get('raw') === '1';
 let groupBy = (store.get('groupBy') as GroupBy) || 'folder';
 const collapsed: Record<string, boolean> = JSON.parse(store.get('collapsed') || '{}');
+let hideEmpty = store.get('hideEmptyFolders') === '1';
+const justMade = new Set<string>(); // folders made this session stay visible while empty
 let pending: { path: string; text: string } | null = null;
 let saveTimer = 0;
 let applyingExternal = false;
@@ -699,7 +701,12 @@ function renderList() {
   const scroll = list.scrollTop;
   const byFolder = groupBy === 'folder';
   const frag = document.createDocumentFragment();
+  let empties = 0, hidden = 0;
   for (const g of groupNotes([...notes.values()], folders, groupBy)) {
+    if (byFolder && g.folder && !g.notes.length) {
+      empties++;
+      if (hideEmpty && !justMade.has(g.folder)) { hidden++; continue; }
+    }
     const open = !collapsed[g.key];
     const box = el('div', { cls: 'group' });
     const head = el('button', { cls: 'group-head' });
@@ -746,7 +753,10 @@ function renderList() {
       const finish = async (create: boolean) => {
         if (done) return; done = true; namingFolder = false;
         const name = input.value.trim().replace(/[\\:*?"<>|]/g, '').replace(/^\/+|\/+$/g, '');
-        if (create && name && root) await invoke('create_folder', { root, path: name }).catch((e) => setSaved('error', String(e)));
+        if (create && name && root) {
+          justMade.add(name);
+          await invoke('create_folder', { root, path: name }).catch((e) => setSaved('error', String(e)));
+        }
         await refresh();
       };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
@@ -756,7 +766,19 @@ function renderList() {
     } else {
       const b = el('button', { cls: 'new-folder' }, '+ New folder');
       b.addEventListener('click', () => { namingFolder = true; renderList(); });
-      frag.append(b);
+      const foot = el('div', { cls: 'folder-foot' }, b);
+      if (empties) {
+        const t = el('button', { cls: 'empty-toggle' }, hideEmpty ? (hidden ? `Show ${hidden} empty` : 'Show empty') : 'Hide empty');
+        t.title = hideEmpty ? `Show the ${hidden} hidden empty folder${hidden === 1 ? '' : 's'}` : `Hide the ${empties} empty folder${empties === 1 ? '' : 's'}`;
+        t.addEventListener('click', () => {
+          hideEmpty = !hideEmpty;
+          store.set('hideEmptyFolders', hideEmpty ? '1' : '0');
+          justMade.clear();
+          renderList();
+        });
+        foot.append(t);
+      }
+      frag.append(foot);
     }
   }
   list.replaceChildren(frag);

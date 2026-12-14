@@ -52,12 +52,57 @@ export function tagEdit(text: string, tags: string[]): { from: number; to: numbe
 
 // ---- Titles and paths ----
 
-export function titleOf(n: Note): string {
-  const h = n.content.match(/^#\s+(.+)$/m);
-  if (h) return h[1].trim();
-  const first = n.content.split('\n').find((l) => l.trim() && !TAGLINE.test(l));
-  if (first) return first.replace(/^[-*>\s]+|\[( |x)\]\s*/g, '').slice(0, 80) || baseName(n.path);
-  return baseName(n.path).replace(/\.md$/i, '');
+// A note's name is its title: the `# H1` on its first line, which is also its
+// file name. The editor shows the title in its own field and the rest as the body.
+
+/** Inline Markdown removed: **bold**, `code`, [text](url), images, HTML tags. */
+export function plainTitle(s: string): string {
+  return s
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/(\*\*|~~|==)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)/g, '$2') // _ only at word edges: snake_case stays
+    .replace(/\*(?=\S)(.+?)(?<=\S)\*/g, '$1')
+    .replace(/`+([^`]*)`+/g, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!>])/g, '$1')
+    .replace(/\s+#+\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const stemOf = (path: string) => baseName(path).replace(/\.md$/i, '');
+
+/** A note's text split into its `# Title` line (null when line 1 isn't one) and the body after it. */
+export function splitNote(content: string): { title: string | null; body: string } {
+  const m = content.match(/^#[ \t]+(.*?)[ \t]*\r?(\n|$)/);
+  if (!m || !plainTitle(m[1])) return { title: null, body: content };
+  return { title: plainTitle(m[1]), body: content.slice(m[0].length).replace(/^\r?\n/, '') };
+}
+
+/** The file text for a title and body: `# Title`, a blank line, then the body. */
+export const joinNote = (title: string, body: string) => `# ${title}\n` + (body ? '\n' + body : '');
+
+/** What the note is called: its `# Title`, or its file name when it has none. */
+export const titleOf = (n: Note) => splitNote(n.content).title ?? stemOf(n.path);
+
+/** Characters a title can't have, because the title is also the file name. */
+export const BAD_TITLE_CHARS = /[\\/:*?"<>|\u0000-\u001f]/g;
+
+/** Why a title can't be used as a file name, or null. */
+export function badTitle(title: string): string | null {
+  if (!title) return 'A note needs a title.';
+  if (/^\.|\.$/.test(title)) return 'A title can’t start or end with a dot.';
+  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(title)) return 'Windows reserves that name. Try another.';
+  return null;
+}
+
+/** The first free `dir/stem.md`, `dir/stem 2.md`, … */
+export function uniquePath(dir: string, stem: string, taken: (p: string) => boolean): string {
+  const base = (dir ? dir + '/' : '') + stem;
+  let p = base + '.md';
+  for (let i = 2; taken(p); i++) p = `${base} ${i}.md`;
+  return p;
 }
 
 export const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
@@ -165,13 +210,4 @@ export function whenLabel(mtime: number, now = Date.now()): string {
   if (mtime >= start.getTime()) return 'Today · ' + time;
   if (mtime >= start.getTime() - 86400000) return 'Yesterday · ' + time;
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === start.getFullYear() ? undefined : 'numeric' });
-}
-
-/** A file name for a new note at the top of the folder, e.g. 2026-12-10-1432.md, unique in `taken`. */
-export function newNotePath(taken: (p: string) => boolean, now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const stem = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  let p = stem + '.md';
-  for (let i = 2; taken(p); i++) p = `${stem}-${i}.md`;
-  return p;
 }

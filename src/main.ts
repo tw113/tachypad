@@ -10,13 +10,11 @@ import { syntaxHighlighting } from '@codemirror/language';
 import { livePreview } from './livepreview';
 import { markdownHighlighter, markdownSyntaxTags } from './syntax';
 import { createSync } from './sync';
-import {
-  ActionId, NOTE_ACTIONS, askName, confirmDelete, duplicatePath, noteLink, renamedPath, stem,
-} from './noteactions';
+import { ActionId, NOTE_ACTIONS, confirmDelete, noteLink } from './noteactions';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
 import {
-  Note, GroupBy, baseName, dirOf, groupNotes, newNotePath, resolveLink, rewriteLinksAfterMove,
-  tagsOf, titleOf, whenLabel,
+  BAD_TITLE_CHARS, Note, GroupBy, badTitle, baseName, dirOf, groupNotes, joinNote, resolveLink,
+  rewriteLinksAfterMove, splitNote, stemOf, tagsOf, titleOf, uniquePath, whenLabel,
 } from './notes';
 
 // ---------- State (the folder on disk is the source of truth) ----------
@@ -70,7 +68,7 @@ function extensions(): Extension[] {
     markdown({ base: markdownLanguage, extensions: markdownSyntaxTags }),
     syntaxHighlighting(markdownHighlighter),
     keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-    placeholder('Start typing. # then space for a title'),
+    placeholder('Start writing…'),
     liveMode.of(raw ? [] : live),
     EditorView.updateListener.of((u) => { if (u.docChanged && !applyingExternal) onEdit(u.state.doc.toString()); }),
   ];
@@ -82,15 +80,16 @@ function onEdit(text: string) {
   if (!root) return;
   if (!sel) {
     if (!text.trim()) return;
-    // The first keystroke in an empty editor makes the file.
-    sel = newNotePath((p) => notes.has(p));
-    notes.set(sel, { path: sel, content: text, mtime: Date.now() });
+    // Writing in a new note before giving it a title makes "Untitled", "Untitled 2", …
+    sel = uniquePath('', 'Untitled', (p) => notes.has(p));
+    notes.set(sel, { path: sel, content: joinNote(stemOf(sel), text), mtime: Date.now() });
     renderTop();
-  } else {
-    const n = notes.get(sel);
-    if (n) { n.content = text; n.mtime = Date.now(); }
   }
-  pending = { path: sel, text };
+  const n = notes.get(sel)!;
+  const title = splitNote(n.content).title;
+  n.content = title === null ? text : joinNote(title, text); // a note without a # title stays that way until one is typed
+  n.mtime = Date.now();
+  pending = { path: sel, text: n.content };
   setSaved('pending');
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(flushSave, 400);
@@ -132,15 +131,17 @@ function openNote(path: string | null, push = true) {
   if (sel) states.set(sel, view.state);
   if (push && sel && sel !== path) hist.push(sel);
   sel = path && notes.has(path) ? path : null;
-  const content = sel ? notes.get(sel)!.content : '';
+  const content = sel ? bodyOf(sel) : '';
   let state = sel ? states.get(sel) : undefined;
   if (!state || state.doc.toString() !== content) state = EditorState.create({ doc: content, extensions: extensions() });
   view.setState(state);
   view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
   renderTop();
   renderList();
-  view.focus();
+  if (sel) view.focus(); else titleEl.focus(); // a new note starts at its title
 }
+
+const bodyOf = (path: string) => splitNote(notes.get(path)!.content).body;
 
 function back() {
   while (hist.length) {
@@ -152,6 +153,7 @@ function back() {
 function setRaw(on: boolean) {
   raw = on;
   store.set('raw', on ? '1' : '0');
+  document.body.classList.toggle('raw', on);
   view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
   renderTop();
   view.focus();
@@ -171,7 +173,7 @@ async function refresh() {
     if (n.path === sel && pending?.path === sel) continue; // unsaved typing wins
     if (!mine || mine.content !== n.content) {
       notes.set(n.path, n);
-      if (n.path === sel && view.state.doc.toString() !== n.content) replaceDoc(n.content); // changed by another app
+      if (n.path === sel && view.state.doc.toString() !== bodyOf(n.path)) replaceDoc(bodyOf(n.path)); // changed by another app
     } else mine.mtime = n.mtime;
   }
   for (const p of [...notes.keys()]) if (!seen.has(p) && !(p === sel && pending)) notes.delete(p);
@@ -248,33 +250,109 @@ async function relocate(from: string, to: string) {
   hist.forEach((p, i) => (hist[i] = ren(p)));
   states.delete(from);
   if (sel === from) sel = to;
-  if (sel && view.state.doc.toString() !== notes.get(sel)!.content) replaceDoc(notes.get(sel)!.content);
+  if (sel && view.state.doc.toString() !== bodyOf(sel)) replaceDoc(bodyOf(sel));
   renderTop();
   renderList();
 }
 
-// ---------- Note actions (right-click menu and the open note's icon bar) ----------
+// ---------- Title: the note's # heading, which is also its file name ----------
 
-async function renameNote(path: string) {
-  const name = await askName('Rename note', stem(path), (v) => {
-    const r = renamedPath(path, v);
-    if ('error' in r) return r.error;
-    if (notes.has(r.path) && r.path.toLowerCase() !== path.toLowerCase()) return 'A note with that name is already in this folder.';
-    return null;
-  });
-  if (name === null) return;
-  const r = renamedPath(path, name);
-  if ('path' in r) await relocate(path, r.path);
+const titleEl = $('title') as HTMLTextAreaElement;
+const titleMsg = (msg: string) => { $('title-msg').textContent = msg; };
+const fitTitle = () => { titleEl.style.height = 'auto'; titleEl.style.height = titleEl.scrollHeight + 'px'; };
+const typedTitle = () => titleEl.value.replace(/\s+/g, ' ').trim();
+
+function showTitle() {
+  if (document.activeElement !== titleEl) titleEl.value = sel ? titleOf(notes.get(sel)!) : '';
+  titleEl.disabled = !root;
+  fitTitle();
 }
+
+function editTitle() {
+  titleEl.focus();
+  titleEl.select();
+}
+
+/** Applies the typed title: rewrites the # line and renames the file to match. False when it can't. */
+async function commitTitle(): Promise<boolean> {
+  if (!root) return false;
+  const v = typedTitle();
+  const problem = v && badTitle(v);
+  if (problem) { titleMsg(problem); return false; }
+  if (!sel) {
+    if (!v) return true;
+    if (notes.has(v + '.md')) { titleMsg('A note with this title already exists here.'); return false; }
+    // Naming a new note makes its file.
+    sel = v + '.md';
+    const content = joinNote(v, view.state.doc.toString());
+    notes.set(sel, { path: sel, content, mtime: Date.now() });
+    pending = { path: sel, text: content };
+    titleMsg('');
+    await flushSave();
+    renderTop();
+    renderList();
+    return true;
+  }
+  const path = sel;
+  const n = notes.get(path)!;
+  if (!v) { titleEl.value = titleOf(n); fitTitle(); titleMsg(''); return true; } // can't be empty: put it back
+  const { title, body } = splitNote(n.content);
+  const to = (dirOf(path) ? dirOf(path) + '/' : '') + v + '.md';
+  if (title === v && path === to) { titleMsg(''); return true; }
+  if (notes.has(to) && to.toLowerCase() !== path.toLowerCase()) { titleMsg('A note with this title already exists in this folder.'); return false; }
+  titleMsg('');
+  if (title !== v) {
+    n.content = joinNote(v, body);
+    n.mtime = Date.now();
+    pending = { path, text: n.content };
+  }
+  await relocate(path, to); // saves first, then renames the file and fixes links
+  renderList();
+  return true;
+}
+
+titleEl.addEventListener('input', () => {
+  // The title is a file name: no line breaks and none of \ / : * ? " < > |
+  const clean = titleEl.value.replace(/\r?\n/g, ' ').replace(BAD_TITLE_CHARS, '');
+  if (clean !== titleEl.value) {
+    const at = Math.max(0, (titleEl.selectionStart ?? clean.length) - (titleEl.value.length - clean.length));
+    titleEl.value = clean;
+    titleEl.setSelectionRange(at, at);
+    titleMsg('A title is also the file name, so it can’t contain \\ / : * ? " < > |');
+  } else titleMsg('');
+  fitTitle();
+});
+titleEl.addEventListener('keydown', (e) => {
+  const atEnd = titleEl.selectionStart === titleEl.value.length;
+  if (e.key === 'Enter' || (e.key === 'ArrowDown' && atEnd)) {
+    e.preventDefault();
+    commitTitle().then((ok) => {
+      if (!ok) return; // stay in the title to fix it
+      view.focus();
+      view.dispatch({ selection: { anchor: 0 } });
+    });
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    titleEl.value = sel ? titleOf(notes.get(sel)!) : '';
+    titleMsg('');
+    fitTitle();
+    if (sel) view.focus();
+  }
+});
+titleEl.addEventListener('blur', () => { commitTitle(); });
+window.addEventListener('resize', fitTitle);
+
+// ---------- Note actions (right-click menu and the open note's icon bar) ----------
 
 async function duplicateNote(path: string) {
   const n = notes.get(path);
   if (!root || !n) return;
   await flushSave();
-  const to = duplicatePath(path, (p) => notes.has(p));
+  const to = uniquePath(dirOf(path), titleOf(n), (p) => notes.has(p)); // "Plan" -> "Plan 2"
+  const content = joinNote(stemOf(to), splitNote(n.content).body);
   try {
-    const mtime = await invoke<number>('write_note', { root, path: to, content: n.content });
-    notes.set(to, { path: to, content: n.content, mtime });
+    const mtime = await invoke<number>('write_note', { root, path: to, content });
+    notes.set(to, { path: to, content, mtime });
   } catch (err) { setSaved('error', String(err)); return; }
   openNote(to);
 }
@@ -322,8 +400,7 @@ async function copyLink(path: string) {
 
 function runAction(id: ActionId, path: string, anchor: { x: number; y: number }) {
   if (!notes.has(path)) return;
-  if (id === 'rename') renameNote(path);
-  else if (id === 'move') showMoveMenu(path, anchor);
+  if (id === 'move') showMoveMenu(path, anchor);
   else if (id === 'duplicate') duplicateNote(path);
   else if (id === 'copyLink') copyLink(path);
   else if (id === 'reveal') invoke('reveal_note', { root, path }).catch((e) => setSaved('error', String(e)));
@@ -381,7 +458,7 @@ const noteBar = $('note-actions');
 for (const a of NOTE_ACTIONS) {
   const b = el('button', { cls: 'icon-btn' + (a.danger ? ' danger' : '') });
   b.innerHTML = a.icon;
-  const tip = a.label.replace('…', '') + (a.key && a.id === 'rename' ? ` (${a.key})` : '');
+  const tip = a.label.replace('…', '');
   b.title = tip;
   b.setAttribute('aria-label', tip);
   b.addEventListener('click', (e) => {
@@ -423,15 +500,22 @@ function renderTop() {
     fn.replaceChildren(el('span', { cls: 'dir' }, d ? d + '/' : ''), el('span', { cls: 'name' }, baseName(sel)));
     fn.title = sel;
   } else {
-    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · saved when you start typing' : ''));
+    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · give it a title' : ''));
     fn.title = '';
   }
   $('note-actions').hidden = !sel;
+  showTitle();
   ($('back') as HTMLButtonElement).disabled = !hist.some((p) => notes.has(p) && p !== sel);
   $('v-preview').setAttribute('aria-pressed', String(!raw));
   $('v-raw').setAttribute('aria-pressed', String(raw));
   $('count').textContent = root ? `${notes.size} note${notes.size === 1 ? '' : 's'}` : '';
   document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.by === groupBy)));
+}
+
+/** Date, plus the file name when the note's title isn't its file name yet. */
+function subtitle(n: Note, byFolder: boolean) {
+  if (!byFolder) return `${n.path} · ${whenLabel(n.mtime)}`;
+  return titleOf(n) === stemOf(n.path) ? whenLabel(n.mtime) : `${baseName(n.path)} · ${whenLabel(n.mtime)}`;
 }
 
 let listFrame = 0;
@@ -465,7 +549,7 @@ function renderList() {
       for (const n of g.notes) {
         const row = el('button', { cls: 'row', draggable: byFolder, title: n.path },
           el('span', { cls: 't' }, titleOf(n)),
-          el('span', { cls: 's' }, byFolder ? whenLabel(n.mtime) : `${n.path} · ${whenLabel(n.mtime)}`));
+          el('span', { cls: 's' }, subtitle(n, byFolder)));
         row.setAttribute('aria-current', String(n.path === sel));
         row.addEventListener('click', () => openNote(n.path));
         row.addEventListener('dragstart', (e) => { dragPath = n.path; e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', n.path); });
@@ -477,7 +561,7 @@ function renderList() {
           showNoteMenu(n.path, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left + 24, y: r.bottom });
         });
         row.addEventListener('keydown', (e) => {
-          if (e.key === 'F2') { e.preventDefault(); renameNote(n.path); }
+          if (e.key === 'F2') { e.preventDefault(); openNote(n.path); editTitle(); }
           else if (e.key === 'Delete') { e.preventDefault(); deleteNote(n.path); }
         });
         box.append(row);
@@ -589,7 +673,7 @@ window.addEventListener('keydown', (e) => {
   else if (mod && k === 'o') { e.preventDefault(); pickFolder(); }
   else if (mod && k === 's') { e.preventDefault(); if (sync.isRepo()) sync.syncNow(); else flushSave(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); }
-  else if (e.key === 'F2' && sel && !(e.target as Element).closest('.row, .modal, input')) { e.preventDefault(); renameNote(sel); }
+  else if (e.key === 'F2' && root && !(e.target as Element).closest('.modal, .row')) { e.preventDefault(); editTitle(); }
 }, true);
 
 window.addEventListener('blur', flushSave);
@@ -719,6 +803,7 @@ async function syncMaxButton() {
 appWindow.onResized(syncMaxButton);
 syncMaxButton();
 
+document.body.classList.toggle('raw', raw);
 renderTop();
 const last = store.get('root');
 if (last) loadFolder(last);

@@ -3,6 +3,7 @@
 A small, fast Markdown notes app for Windows. Point it at any folder and it lists the `.md` notes inside; nothing else is added to the folder.
 
 - **Live preview while you type.** `### ` + space becomes a heading, `- [ ]` a checkbox, links are clickable. Ctrl+E switches to the plain Markdown view.
+- **The title is the file name.** Every note opens with its title in a field at the top, saved as the `# Title` line; leaving the field renames the file to match. F2 jumps to it.
 - **Tags are plain text**: the last line of a note, like `#idea #todo`, shown as chips you can add and remove.
 - **Group notes** by folder, date or tag; drag a note onto a folder to move the file (links to it are rewritten).
 - **Ctrl+P** jumps to any note by name or text. Ctrl+N new note, Alt+Left back.

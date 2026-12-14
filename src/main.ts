@@ -266,7 +266,7 @@ function renderTop() {
     fn.replaceChildren(el('span', { cls: 'dir' }, d ? d + '/' : ''), el('span', { cls: 'name' }, baseName(sel)));
     fn.title = sel;
   } else {
-    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · saved to inbox/ when you start typing' : ''));
+    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · saved when you start typing' : ''));
     fn.title = '';
   }
   ($('back') as HTMLButtonElement).disabled = !hist.some((p) => notes.has(p) && p !== sel);

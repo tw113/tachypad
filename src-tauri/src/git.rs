@@ -41,6 +41,10 @@ pub struct GitStatus {
     behind: u32,
     /// A merge or rebase started outside Jot is unfinished.
     busy: bool,
+    /// What to call the repository: "owner/name" from the remote, else the repo folder's name.
+    repo_name: String,
+    /// Where the remote lives, e.g. "GitHub" or "dev.azure.com"; empty without a remote.
+    remote_host: String,
 }
 
 #[derive(Serialize, Default)]
@@ -133,8 +137,62 @@ fn status(root: &str) -> GitStatus {
         }
     }
     st.has_remote = run(root, &["remote"]).map(|r| !r.is_empty()).unwrap_or(false);
+    let url = run(root, &["remote", "get-url", "origin"]).ok().or_else(|| {
+        let first = run(root, &["remote"]).ok()?.lines().next()?.to_string();
+        run(root, &["remote", "get-url", &first]).ok()
+    });
+    match url.as_deref().and_then(describe_remote) {
+        Some((host, name)) => {
+            st.remote_host = host;
+            st.repo_name = name;
+        }
+        None => {
+            st.repo_name = run(root, &["rev-parse", "--show-toplevel"])
+                .ok()
+                .and_then(|t| Path::new(&t).file_name().map(|n| n.to_string_lossy().to_string()))
+                .unwrap_or_default();
+        }
+    }
     st.busy = in_progress(root);
     st
+}
+
+/// Turns a remote URL into a host and an "owner/name" label. Handles https and ssh forms
+/// (https://github.com/o/r.git, git@github.com:o/r.git, ssh://git@host/o/r) and never
+/// returns any user name or token that the URL carries.
+fn describe_remote(url: &str) -> Option<(String, String)> {
+    let url = url.trim();
+    let (host, path) = if let Some(rest) = url.split_once("://").map(|(_, r)| r) {
+        let rest = rest.rsplit_once('@').map_or(rest, |(_, r)| r); // drop user:token@
+        let (host, path) = rest.split_once('/')?;
+        (host.split(':').next().unwrap_or(host), path)
+    } else if let Some((left, path)) = url.split_once(':') {
+        if left.len() == 1 || left.contains('\\') || left.contains('/') {
+            return None; // a local path such as C:\repos\notes.git
+        }
+        (left.rsplit_once('@').map_or(left, |(_, h)| h), path)
+    } else {
+        return None; // a local path
+    };
+    let path = path.trim_end_matches('/').trim_end_matches(".git");
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let name = match host {
+        // Azure DevOps: org/project/_git/repo
+        h if h.ends_with("dev.azure.com") || h.ends_with("visualstudio.com") => {
+            let i = parts.iter().position(|p| *p == "_git")?;
+            format!("{}/{}", parts.get(i.wrapping_sub(1)).unwrap_or(&""), parts.get(i + 1)?).trim_start_matches('/').to_string()
+        }
+        _ if parts.len() >= 2 => parts[parts.len() - 2..].join("/"),
+        _ => parts.last()?.to_string(),
+    };
+    let host = match host {
+        "github.com" => "GitHub",
+        "gitlab.com" => "GitLab",
+        "bitbucket.org" => "Bitbucket",
+        h if h.ends_with("dev.azure.com") || h.ends_with("visualstudio.com") => "Azure DevOps",
+        h => h,
+    };
+    Some((host.to_string(), name))
 }
 
 /// Local status; with `fetch`, asks the remote first so "behind" is current.
@@ -421,6 +479,19 @@ mod tests {
         assert!(!status(dir.to_str().unwrap()).repo);
         assert!(sync(dir.to_str().unwrap()).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remote_names() {
+        let d = |u: &str| describe_remote(u).map(|(h, n)| format!("{h} {n}"));
+        assert_eq!(d("https://github.com/tw113/notes.git").as_deref(), Some("GitHub tw113/notes"));
+        assert_eq!(d("git@github.com:tw113/notes.git").as_deref(), Some("GitHub tw113/notes"));
+        assert_eq!(d("https://user:secret@github.com/tw113/notes").as_deref(), Some("GitHub tw113/notes"));
+        assert_eq!(d("ssh://git@gitlab.com:22/group/sub/notes.git").as_deref(), Some("GitLab sub/notes"));
+        assert_eq!(d("https://lifeassist.visualstudio.com/Proj/_git/Notes").as_deref(), Some("Azure DevOps Proj/Notes"));
+        assert_eq!(d("https://dev.azure.com/org/Proj/_git/Notes").as_deref(), Some("Azure DevOps Proj/Notes"));
+        assert_eq!(d("C:\\repos\\notes.git"), None);
+        assert_eq!(d("/srv/git/notes.git"), None);
     }
 
     #[test]

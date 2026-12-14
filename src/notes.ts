@@ -167,10 +167,10 @@ export function whenLabel(mtime: number, now = Date.now()): string {
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === start.getFullYear() ? undefined : 'numeric' });
 }
 
-/** A file name for a new note in inbox/, e.g. inbox/2026-12-10-1432.md, unique in `taken`. */
+/** A file name for a new note at the top of the folder, e.g. 2026-12-10-1432.md, unique in `taken`. */
 export function newNotePath(taken: (p: string) => boolean, now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  const stem = `inbox/${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const stem = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
   let p = stem + '.md';
   for (let i = 2; taken(p); i++) p = `${stem}-${i}.md`;
   return p;

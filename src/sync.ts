@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 interface GitStatus {
   repo: boolean; gitMissing: boolean; branch: string; upstream: boolean; hasRemote: boolean;
   changed: number; ahead: number; behind: number; busy: boolean;
+  repoName: string; remoteHost: string;
 }
 interface SyncResult { committed: number; pushed: boolean; conflicts: string[] }
 
@@ -40,6 +41,11 @@ export function createSync(host: SyncHost) {
   const auto = () => localStorage.getItem(autoKey()) === '1';
   const conflicts = () => host.notePaths().filter(isConflictCopy).sort();
   const active = () => !!host.root() && !!status?.repo;
+  /** "tw113/notes on GitHub, branch main" */
+  const where = () => !status ? '' : [
+    status.repoName + (status.remoteHost ? ` on ${status.remoteHost}` : ' (local only)'),
+    status.branch && `branch ${status.branch}`,
+  ].filter(Boolean).join(', ');
 
   function render() {
     btn.hidden = !active();
@@ -56,9 +62,13 @@ export function createSync(host: SyncHost) {
     else if (status.ahead) { text = `${status.ahead} to push`; tip = 'Committed, not pushed yet'; }
     else if (status.behind) { text = `${status.behind} to pull`; tip = 'New changes on the remote'; }
     else { text = 'Synced'; tip = lastSync ? `Last synced ${ago(lastSync)}` : 'Up to date'; }
-    label.textContent = text;
+    const short = status.repoName.split('/').pop() || 'Repository';
+    label.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'sync-repo', textContent: short }),
+      Object.assign(document.createElement('span'), { className: 'sync-state', textContent: text }),
+    );
     btn.className = 'sync-btn ' + kind;
-    btn.title = `${tip}${status.branch ? ` (${status.branch})` : ''}. Click for sync options.`;
+    btn.title = `${where()}\n${tip}. Click for sync options.`;
   }
 
   async function update(fetch = false) {
@@ -103,8 +113,14 @@ export function createSync(host: SyncHost) {
     menu.className = 'menu sync-menu';
     menu.setAttribute('role', 'menu');
     const head = document.createElement('div');
-    head.className = 'menu-head';
-    head.textContent = `Git${status.branch ? ' · ' + status.branch : ''}`;
+    head.className = 'menu-repo';
+    head.append(
+      Object.assign(document.createElement('div'), { className: 'name', textContent: status.repoName || 'Repository' }),
+      Object.assign(document.createElement('div'), {
+        className: 'where',
+        textContent: [status.remoteHost || 'No remote', status.branch && `branch ${status.branch}`].filter(Boolean).join(' · '),
+      }),
+    );
     menu.append(head);
     const info = document.createElement('div');
     info.className = 'menu-info' + (error ? ' warn' : '');

@@ -42,6 +42,9 @@
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             <span id="folder-name">Open folder…</span>
           </button>
+          <button id="search-btn" class="stat search-btn" aria-label="Search notes" data-tip="Search (Ctrl+Shift+F)">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+          </button>
           <button id="new-note" class="link-btn" title="New note (Ctrl+N)">+ New note</button>
         </div>
         <div id="groupby" class="seg seg-full" role="group" aria-label="Group by">
@@ -50,6 +53,23 @@
           <button data-by="tag">Tag</button>
         </div>
         <div id="list" class="list"></div>
+        <div id="search" class="search">
+          <div class="search-box">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+            <input id="search-q" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
+            <button id="search-case" class="search-opt" aria-pressed="false" aria-label="Match case" data-tip="Match case">Aa</button>
+            <button id="search-word" class="search-opt" aria-pressed="false" aria-label="Whole word" data-tip="Whole word"><span class="ww">ab</span></button>
+            <button id="search-close" class="search-opt" aria-label="Close search" data-tip="Close (Esc)">
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <div id="search-scope" class="seg seg-full" role="group" aria-label="Search in">
+            <button data-scope="note">This note</button>
+            <button data-scope="all">All notes</button>
+          </div>
+          <div id="search-sum" class="search-sum" aria-live="polite"></div>
+          <div id="search-results" class="list search-results"></div>
+        </div>
         <div class="side-foot">
           <div class="stats">
             <span id="saved" class="stat saved" role="img" aria-label="Saved" data-tip="Saved">

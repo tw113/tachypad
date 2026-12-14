@@ -41,6 +41,8 @@ const light: Theme = {
     'testing.iconPassed': '#1A7F37',
     'editorWarning.foreground': '#BF8700',
     'errorForeground': '#CF222E',
+    'editor.findMatchHighlightBackground': '#FFD33D66',
+    'editor.findMatchBackground': '#FFAB2E',
   },
   tokenColors: [
     rule('markup.heading', '#0550AE', 'bold'),
@@ -92,6 +94,8 @@ const dark: Theme = {
     'testing.iconPassed': '#3FB950',
     'editorWarning.foreground': '#D29922',
     'errorForeground': '#F85149',
+    'editor.findMatchHighlightBackground': '#D2992266',
+    'editor.findMatchBackground': '#9E6A03',
   },
   tokenColors: [
     rule('markup.heading', '#79A8FF', 'bold'),
@@ -143,6 +147,8 @@ const MAP: Record<string, string[]> = {
   '--ok': ['testing.iconPassed'],
   '--warn': ['editorWarning.foreground'],
   '--err': ['errorForeground', 'editorError.foreground'],
+  '--find': ['editor.findMatchHighlightBackground'],
+  '--find-cur': ['editor.findMatchBackground'],
 };
 
 export function applyTheme(t: Theme) {

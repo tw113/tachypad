@@ -9,6 +9,7 @@ import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-mar
 import { syntaxHighlighting } from '@codemirror/language';
 import { livePreview } from './livepreview';
 import { markdownHighlighter, markdownSyntaxTags } from './syntax';
+import { createSearch, searchHighlight } from './search';
 import { createSync } from './sync';
 import { ActionId, NOTE_ACTIONS, confirmDelete, noteLink } from './noteactions';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
@@ -129,6 +130,7 @@ function extensions(): Extension[] {
     placeholder('Start writing…'),
     liveMode.of(raw ? [] : live),
     imageInput,
+    searchHighlight,
     EditorView.updateListener.of((u) => { if (u.docChanged && !applyingExternal) onEdit(u.state.doc.toString()); }),
   ];
 }
@@ -620,6 +622,7 @@ function renderListSoon() {
 let namingFolder = false;
 
 function renderList() {
+  search.changed();
   const list = $('list');
   const scroll = list.scrollTop;
   const byFolder = groupBy === 'folder';
@@ -702,6 +705,29 @@ function openSwitcher() {
   renderSwitcher();
   q.focus();
 }
+// ---------- Search (sidebar): this note or every note ----------
+
+const search = createSearch({
+  notes: () => [...notes.values()],
+  current: () => sel,
+  body: (path) => (path === sel ? view.state.doc.toString() : path ? bodyOf(path) : ''),
+  title: (path) => (path === sel ? titleEl.value : path && notes.has(path) ? titleOf(notes.get(path)!) : ''),
+  open: (path) => openNote(path),
+  selectTitle: (from, to) => { titleEl.focus(); titleEl.setSelectionRange(from, to); },
+  view,
+  shown: (on) => document.querySelector('.side')!.classList.toggle('searching', on),
+});
+
+/** Ctrl+F / Ctrl+Shift+F: starts from the selected text when it is a short single line. */
+function openSearch(scope: 'note' | 'all') {
+  if (!root) return;
+  const { from, to } = view.state.selection.main;
+  const picked = view.hasFocus && to > from && to - from <= 100 ? view.state.sliceDoc(from, to) : '';
+  const text = picked && !picked.includes('\n') ? (/\s/.test(picked.trim()) ? `"${picked.trim()}"` : picked.trim()) : undefined;
+  search.show(scope, text);
+}
+$('search-btn').addEventListener('click', () => (search.isOpen() ? search.close() : openSearch('all')));
+
 function closeSwitcher() { $('switcher').hidden = true; view.focus(); }
 
 function renderSwitcher() {
@@ -761,6 +787,8 @@ window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   if (mod && k === 'p') { e.preventDefault(); openSwitcher(); }
+  else if (mod && k === 'f') { e.preventDefault(); openSearch(e.shiftKey || !sel ? 'all' : 'note'); }
+  else if (e.key === 'F3') { e.preventDefault(); search.step(e.shiftKey ? -1 : 1); }
   else if (mod && k === 'n') { e.preventDefault(); if (root) openNote(null); }
   else if (mod && k === 'e') { e.preventDefault(); setRaw(!raw); }
   else if (mod && k === 'o') { e.preventDefault(); pickFolder(); }

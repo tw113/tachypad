@@ -209,6 +209,7 @@ function openNote(path: string | null, push = true) {
   view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
   renderTop();
   renderList();
+  if (root && sel) store.set('lastNote:' + root, sel);
   if (sel) view.focus(); else titleEl.focus(); // a new note starts at its title
 }
 
@@ -233,6 +234,26 @@ function setRaw(on: boolean) {
 // ---------- Folder ----------
 
 interface FolderData { notes: Note[]; folders: string[] }
+
+// Recent folders, most recent first. One is open at a time; each remembers its last note.
+const MAX_RECENT = 12;
+function recentFolders(): string[] {
+  try {
+    const list = JSON.parse(store.get('roots') || '[]');
+    if (Array.isArray(list) && list.length) return list.filter((x) => typeof x === 'string');
+  } catch { /* fall through */ }
+  const one = store.get('root'); // before the list existed
+  return one ? [one] : [];
+}
+const sameFolder = (a: string, b: string) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
+function rememberFolder(path: string) {
+  const list = [path, ...recentFolders().filter((p) => !sameFolder(p, path))].slice(0, MAX_RECENT);
+  store.set('roots', JSON.stringify(list));
+}
+function forgetFolder(path: string) {
+  store.set('roots', JSON.stringify(recentFolders().filter((p) => !sameFolder(p, path))));
+  localStorage.removeItem('tachdown.lastNote:' + path);
+}
 
 async function refresh() {
   if (!root) return;
@@ -262,17 +283,58 @@ async function loadFolder(path: string) {
     await refresh();
     await invoke('watch_folder', { root });
     store.set('root', path);
+    rememberFolder(path);
     $('folder-name').textContent = baseName(path.replace(/\\/g, '/')) || path;
-    $('folder').title = path + ' (Ctrl+O to open another)';
+    $('folder').title = path;
     $('welcome').hidden = true;
+    const lastNote = store.get('lastNote:' + path);
     const newest = [...notes.values()].sort((a, b) => b.mtime - a.mtime)[0];
-    openNote(newest ? newest.path : null, false);
+    openNote(lastNote && notes.has(lastNote) ? lastNote : newest ? newest.path : null, false);
     sync.opened();
   } catch (err) {
     root = null;
     $('welcome').hidden = false;
     $('welcome').querySelector('p')!.textContent = `Could not open ${path}: ${err}`;
   }
+}
+
+/** The folder button's menu: recent folders to switch between, and Open folder…. */
+function folderMenu() {
+  if (document.querySelector('.menu')) return closeMenu();
+  const menu = el('div', { cls: 'menu folder-menu' });
+  menu.setAttribute('role', 'menu');
+  menu.append(el('div', { cls: 'menu-head' }, 'Folders'));
+  for (const path of recentFolders()) {
+    const current = !!root && sameFolder(path, root);
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(current));
+    b.title = path;
+    const norm = path.replace(/\\/g, '/');
+    const name = baseName(norm) || path;
+    const where = norm.slice(0, norm.length - name.length).replace(/\/$/, '');
+    b.innerHTML = `<span class="check">${current ? '✓' : ''}</span>`;
+    const text = el('span', { cls: 'label' });
+    text.append(el('span', { cls: 'fname' }, name), el('span', { cls: 'fwhere' }, where));
+    b.append(text);
+    if (!current) {
+      const x = el('span', { cls: 'menu-x' }, '×');
+      x.title = 'Remove from this list (the folder is not touched)';
+      x.setAttribute('aria-label', `Remove ${name} from the list`);
+      x.addEventListener('click', (ev) => { ev.stopPropagation(); forgetFolder(path); b.remove(); });
+      b.append(x);
+    }
+    b.addEventListener('click', () => { closeMenu(); if (!current) loadFolder(path); });
+    menu.append(b);
+  }
+  if (menu.children.length > 1) menu.append(el('div', { cls: 'menu-sep' }));
+  const open = document.createElement('button');
+  open.setAttribute('role', 'menuitem');
+  open.innerHTML = '<span class="check"></span><span class="label">Open folder…</span><kbd>Ctrl+O</kbd>';
+  open.addEventListener('click', () => { closeMenu(); pickFolder(); });
+  menu.append(open);
+  const r = $('folder').getBoundingClientRect();
+  placeMenu(menu, { x: r.left, y: r.bottom + 4 });
 }
 
 async function pickFolder() {
@@ -782,7 +844,7 @@ $('back').addEventListener('click', back);
 $('jump').addEventListener('click', openSwitcher);
 $('v-preview').addEventListener('click', () => setRaw(false));
 $('v-raw').addEventListener('click', () => setRaw(true));
-$('folder').addEventListener('click', pickFolder);
+$('folder').addEventListener('click', (e) => { e.stopPropagation(); folderMenu(); });
 $('welcome-open').addEventListener('click', pickFolder);
 $('new-note').addEventListener('click', () => root && openNote(null));
 document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.addEventListener('click', () => {

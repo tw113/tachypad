@@ -299,7 +299,7 @@ function renderList() {
     head.addEventListener('click', () => { collapsed[g.key] = open; store.set('collapsed', JSON.stringify(collapsed)); renderList(); });
     box.append(head);
     if (byFolder) {
-      box.addEventListener('dragover', (e) => { if (!dragPath) return; e.preventDefault(); box.classList.add('drop'); });
+      box.addEventListener('dragover', (e) => { if (!dragPath) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; box.classList.add('drop'); });
       box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget as Node)) box.classList.remove('drop'); });
       box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('drop'); if (dragPath) moveNote(dragPath, g.folder ?? ''); dragPath = null; });
     }

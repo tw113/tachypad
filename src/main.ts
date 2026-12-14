@@ -1,0 +1,544 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { Compartment, EditorState, Extension } from '@codemirror/state';
+import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
+import { syntaxHighlighting } from '@codemirror/language';
+import { livePreview } from './livepreview';
+import { markdownHighlighter, markdownSyntaxTags } from './syntax';
+import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
+import {
+  Note, GroupBy, baseName, dirOf, groupNotes, newNotePath, resolveLink, rewriteLinksAfterMove,
+  tagsOf, titleOf, whenLabel,
+} from './notes';
+
+// ---------- State (the folder on disk is the source of truth) ----------
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const store = {
+  get: (k: string) => localStorage.getItem('jot.' + k),
+  set: (k: string, v: string) => localStorage.setItem('jot.' + k, v),
+};
+
+// ---------- Theme (applied first so the window opens in the right colors) ----------
+
+const customThemes: Theme[] = (() => {
+  try { return JSON.parse(store.get('customThemes') || '[]'); } catch { return []; }
+})();
+const themes: Theme[] = [...builtInThemes, ...customThemes];
+let theme = themes.find((t) => t.name === store.get('theme')) ?? themes[0];
+applyTheme(theme);
+
+let root: string | null = null;
+const notes = new Map<string, Note>();
+let folders: string[] = [];
+let sel: string | null = null;
+const hist: string[] = [];
+const states = new Map<string, EditorState>(); // undo history per note while the app is open
+let raw = store.get('raw') === '1';
+let groupBy = (store.get('groupBy') as GroupBy) || 'folder';
+const collapsed: Record<string, boolean> = JSON.parse(store.get('collapsed') || '{}');
+let pending: { path: string; text: string } | null = null;
+let saveTimer = 0;
+let applyingExternal = false;
+let dragPath: string | null = null;
+
+// ---------- Editor ----------
+
+const liveMode = new Compartment();
+const live = livePreview({
+  openLink: (href) => {
+    if (!sel) return;
+    const target = resolveLink(sel, href, (p) => notes.has(p));
+    if (target) openNote(target);
+  },
+  allTags: () => Array.from(new Set([...notes.values()].flatMap((n) => tagsOf(n.content)))).sort(),
+});
+
+function extensions(): Extension[] {
+  return [
+    history(),
+    drawSelection(),
+    EditorView.lineWrapping,
+    markdown({ base: markdownLanguage, extensions: markdownSyntaxTags }),
+    syntaxHighlighting(markdownHighlighter),
+    keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+    placeholder('Start typing. # then space for a title'),
+    liveMode.of(raw ? [] : live),
+    EditorView.updateListener.of((u) => { if (u.docChanged && !applyingExternal) onEdit(u.state.doc.toString()); }),
+  ];
+}
+
+const view = new EditorView({ parent: $('editor'), state: EditorState.create({ doc: '', extensions: extensions() }) });
+
+function onEdit(text: string) {
+  if (!root) return;
+  if (!sel) {
+    if (!text.trim()) return;
+    // The first keystroke in an empty editor makes the file.
+    sel = newNotePath((p) => notes.has(p));
+    notes.set(sel, { path: sel, content: text, mtime: Date.now() });
+    renderTop();
+  } else {
+    const n = notes.get(sel);
+    if (n) { n.content = text; n.mtime = Date.now(); }
+  }
+  pending = { path: sel, text };
+  setSaved('pending');
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(flushSave, 400);
+  renderListSoon();
+}
+
+async function flushSave() {
+  clearTimeout(saveTimer);
+  if (!pending || !root) return;
+  const { path, text } = pending;
+  pending = null;
+  try {
+    const mtime = await invoke<number>('write_note', { root, path, content: text });
+    const n = notes.get(path);
+    if (n && n.content === text) n.mtime = mtime;
+    if (!pending) setSaved('saved');
+  } catch (err) {
+    setSaved('error', String(err));
+  }
+}
+
+function setSaved(state: 'saved' | 'pending' | 'error', msg = '') {
+  $('saved').className = 'saved ' + (state === 'saved' ? '' : state);
+  $('saved-text').textContent = state === 'saved' ? 'Saved' : state === 'pending' ? 'Saving…' : 'Not saved: ' + msg;
+}
+
+function replaceDoc(text: string) {
+  applyingExternal = true;
+  const head = Math.min(view.state.selection.main.head, text.length);
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: head } });
+  applyingExternal = false;
+}
+
+function openNote(path: string | null, push = true) {
+  flushSave();
+  if (sel) states.set(sel, view.state);
+  if (push && sel && sel !== path) hist.push(sel);
+  sel = path && notes.has(path) ? path : null;
+  const content = sel ? notes.get(sel)!.content : '';
+  let state = sel ? states.get(sel) : undefined;
+  if (!state || state.doc.toString() !== content) state = EditorState.create({ doc: content, extensions: extensions() });
+  view.setState(state);
+  view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
+  renderTop();
+  renderList();
+  view.focus();
+}
+
+function back() {
+  while (hist.length) {
+    const p = hist.pop()!;
+    if (notes.has(p) && p !== sel) { openNote(p, false); return; }
+  }
+}
+
+function setRaw(on: boolean) {
+  raw = on;
+  store.set('raw', on ? '1' : '0');
+  view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
+  renderTop();
+  view.focus();
+}
+
+// ---------- Folder ----------
+
+interface FolderData { notes: Note[]; folders: string[] }
+
+async function refresh() {
+  if (!root) return;
+  const data = await invoke<FolderData>('list_folder', { root });
+  const seen = new Set<string>();
+  for (const n of data.notes) {
+    seen.add(n.path);
+    const mine = notes.get(n.path);
+    if (n.path === sel && pending?.path === sel) continue; // unsaved typing wins
+    if (!mine || mine.content !== n.content) {
+      notes.set(n.path, n);
+      if (n.path === sel && view.state.doc.toString() !== n.content) replaceDoc(n.content); // changed by another app
+    } else mine.mtime = n.mtime;
+  }
+  for (const p of [...notes.keys()]) if (!seen.has(p) && !(p === sel && pending)) notes.delete(p);
+  folders = data.folders;
+  if (sel && !notes.has(sel)) openNote(null, false);
+  renderList();
+  renderTop();
+}
+
+async function loadFolder(path: string) {
+  await flushSave();
+  try {
+    root = path;
+    notes.clear(); states.clear(); hist.length = 0; sel = null;
+    await refresh();
+    await invoke('watch_folder', { root });
+    store.set('root', path);
+    $('folder-name').textContent = baseName(path.replace(/\\/g, '/')) || path;
+    $('folder').title = path + ' (Ctrl+O to open another)';
+    $('welcome').hidden = true;
+    const newest = [...notes.values()].sort((a, b) => b.mtime - a.mtime)[0];
+    openNote(newest ? newest.path : null, false);
+  } catch (err) {
+    root = null;
+    $('welcome').hidden = false;
+    $('welcome').querySelector('p')!.textContent = `Could not open ${path}: ${err}`;
+  }
+}
+
+async function pickFolder() {
+  const picked = await openDialog({ directory: true, multiple: false, title: 'Open a folder of notes' });
+  if (typeof picked === 'string') loadFolder(picked);
+}
+
+let refreshTimer = 0;
+listen<string[]>('folder-changed', () => {
+  clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(refresh, 250);
+});
+
+async function moveNote(from: string, folder: string) {
+  if (!root) return;
+  const to = (folder ? folder + '/' : '') + baseName(from);
+  if (to === from || notes.has(to)) return;
+  await flushSave();
+  try {
+    await invoke('move_note', { root, from, to });
+  } catch (err) { setSaved('error', String(err)); return; }
+  const n = notes.get(from)!;
+  notes.delete(from);
+  n.path = to;
+  notes.set(to, n);
+  // Keep links to and from the moved note working.
+  for (const [path, text] of rewriteLinksAfterMove([...notes.values()], from, to)) {
+    notes.get(path)!.content = text;
+    states.delete(path);
+    await invoke('write_note', { root, path, content: text }).catch((e) => setSaved('error', String(e)));
+  }
+  const ren = (p: string) => (p === from ? to : p);
+  hist.forEach((p, i) => (hist[i] = ren(p)));
+  states.delete(from);
+  if (sel === from) sel = to;
+  if (sel && view.state.doc.toString() !== notes.get(sel)!.content) replaceDoc(notes.get(sel)!.content);
+  renderTop();
+  renderList();
+}
+
+// ---------- Rendering ----------
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
+  const e = document.createElement(tag);
+  const { cls, ...rest } = props;
+  if (cls) e.className = cls;
+  Object.assign(e, rest);
+  e.append(...kids);
+  return e;
+}
+
+const CHEVRON = '<svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
+
+function renderTop() {
+  const fn = $('filename');
+  if (sel) {
+    const d = dirOf(sel);
+    fn.replaceChildren(el('span', { cls: 'dir' }, d ? d + '/' : ''), el('span', { cls: 'name' }, baseName(sel)));
+    fn.title = sel;
+  } else {
+    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · saved to inbox/ when you start typing' : ''));
+    fn.title = '';
+  }
+  ($('back') as HTMLButtonElement).disabled = !hist.some((p) => notes.has(p) && p !== sel);
+  $('v-preview').setAttribute('aria-pressed', String(!raw));
+  $('v-raw').setAttribute('aria-pressed', String(raw));
+  $('count').textContent = root ? `${notes.size} note${notes.size === 1 ? '' : 's'}` : '';
+  document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.by === groupBy)));
+}
+
+let listFrame = 0;
+function renderListSoon() {
+  clearTimeout(listFrame);
+  listFrame = window.setTimeout(renderList, 300);
+}
+
+let namingFolder = false;
+
+function renderList() {
+  const list = $('list');
+  const scroll = list.scrollTop;
+  const byFolder = groupBy === 'folder';
+  const frag = document.createDocumentFragment();
+  for (const g of groupNotes([...notes.values()], folders, groupBy)) {
+    const open = !collapsed[g.key];
+    const box = el('div', { cls: 'group' });
+    const head = el('button', { cls: 'group-head' });
+    head.setAttribute('aria-expanded', String(open));
+    head.innerHTML = CHEVRON;
+    head.append(el('span', { cls: 'label' }, g.label), el('span', { cls: 'n' }, String(g.notes.length)));
+    head.addEventListener('click', () => { collapsed[g.key] = open; store.set('collapsed', JSON.stringify(collapsed)); renderList(); });
+    box.append(head);
+    if (byFolder) {
+      box.addEventListener('dragover', (e) => { if (!dragPath) return; e.preventDefault(); box.classList.add('drop'); });
+      box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget as Node)) box.classList.remove('drop'); });
+      box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('drop'); if (dragPath) moveNote(dragPath, g.folder ?? ''); dragPath = null; });
+    }
+    if (open) {
+      for (const n of g.notes) {
+        const row = el('button', { cls: 'row', draggable: byFolder, title: n.path },
+          el('span', { cls: 't' }, titleOf(n)),
+          el('span', { cls: 's' }, byFolder ? whenLabel(n.mtime) : `${n.path} · ${whenLabel(n.mtime)}`));
+        row.setAttribute('aria-current', String(n.path === sel));
+        row.addEventListener('click', () => openNote(n.path));
+        row.addEventListener('dragstart', (e) => { dragPath = n.path; e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', n.path); });
+        row.addEventListener('dragend', () => { dragPath = null; });
+        box.append(row);
+      }
+      if (!g.notes.length) box.append(el('span', { cls: 'empty' }, 'Empty. Drag notes here.'));
+    }
+    frag.append(box);
+  }
+  if (byFolder && root) {
+    if (namingFolder) {
+      const input = el('input', { cls: 'folder-input', placeholder: 'Folder name, then Enter' });
+      input.setAttribute('aria-label', 'New folder name');
+      let done = false;
+      const finish = async (create: boolean) => {
+        if (done) return; done = true; namingFolder = false;
+        const name = input.value.trim().replace(/[\\:*?"<>|]/g, '').replace(/^\/+|\/+$/g, '');
+        if (create && name && root) await invoke('create_folder', { root, path: name }).catch((e) => setSaved('error', String(e)));
+        await refresh();
+      };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+      input.addEventListener('blur', () => finish(true));
+      frag.append(input);
+      requestAnimationFrame(() => input.focus());
+    } else {
+      const b = el('button', { cls: 'new-folder' }, '+ New folder');
+      b.addEventListener('click', () => { namingFolder = true; renderList(); });
+      frag.append(b);
+    }
+  }
+  list.replaceChildren(frag);
+  list.scrollTop = scroll;
+}
+
+// ---------- Switcher (Ctrl+P) ----------
+
+let swItems: Note[] = [];
+let swSel = 0;
+
+function openSwitcher() {
+  if (!root) return;
+  $('switcher').hidden = false;
+  const q = $('sw-q') as HTMLInputElement;
+  q.value = '';
+  swSel = 0;
+  renderSwitcher();
+  q.focus();
+}
+function closeSwitcher() { $('switcher').hidden = true; view.focus(); }
+
+function renderSwitcher() {
+  const words = ($('sw-q') as HTMLInputElement).value.toLowerCase().split(/\s+/).filter(Boolean);
+  swItems = [...notes.values()]
+    .filter((n) => words.every((w) => n.path.toLowerCase().includes(w) || n.content.toLowerCase().includes(w)))
+    .map((n) => ({ n, named: words.every((w) => (n.path + ' ' + titleOf(n)).toLowerCase().includes(w)) }))
+    .sort((a, b) => Number(b.named) - Number(a.named) || b.n.mtime - a.n.mtime) // name matches first, then newest
+    .map((x) => x.n)
+    .slice(0, 200);
+  swSel = Math.min(swSel, Math.max(0, swItems.length - 1));
+  const list = $('sw-list');
+  list.replaceChildren(...swItems.map((n, i) => {
+    const b = el('button', { cls: 'sw-item' }, el('span', { cls: 't' }, titleOf(n)), el('span', { cls: 's' }, el('span', {}, n.path), el('span', {}, whenLabel(n.mtime))));
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-selected', String(i === swSel));
+    b.addEventListener('mouseenter', () => { swSel = i; markSwitcher(); });
+    b.addEventListener('click', () => { closeSwitcher(); openNote(n.path); });
+    return b;
+  }));
+  if (!swItems.length) list.append(el('div', { cls: 'sw-none' }, 'No notes match.'));
+  markSwitcher();
+}
+function markSwitcher() {
+  $('sw-list').querySelectorAll('.sw-item').forEach((b, i) => b.setAttribute('aria-selected', String(i === swSel)));
+  $('sw-list').querySelectorAll('.sw-item')[swSel]?.scrollIntoView({ block: 'nearest' });
+  $('sw-preview').textContent = swItems[swSel]?.content.slice(0, 6000) ?? '';
+}
+
+$('sw-q').addEventListener('input', () => { swSel = 0; renderSwitcher(); });
+$('sw-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); swSel = Math.min(swSel + 1, swItems.length - 1); markSwitcher(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); swSel = Math.max(swSel - 1, 0); markSwitcher(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const n = swItems[swSel]; if (n) { closeSwitcher(); openNote(n.path); } }
+  else if (e.key === 'Escape') { e.preventDefault(); closeSwitcher(); }
+});
+$('switcher').addEventListener('mousedown', (e) => { if (e.target === $('switcher')) closeSwitcher(); });
+
+// ---------- Wiring ----------
+
+$('back').addEventListener('click', back);
+$('jump').addEventListener('click', openSwitcher);
+$('v-preview').addEventListener('click', () => setRaw(false));
+$('v-raw').addEventListener('click', () => setRaw(true));
+$('folder').addEventListener('click', pickFolder);
+$('welcome-open').addEventListener('click', pickFolder);
+$('new-note').addEventListener('click', () => root && openNote(null));
+document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.addEventListener('click', () => {
+  groupBy = b.dataset.by as GroupBy;
+  store.set('groupBy', groupBy);
+  namingFolder = false;
+  renderTop();
+  renderList();
+}));
+
+window.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (mod && k === 'p') { e.preventDefault(); openSwitcher(); }
+  else if (mod && k === 'n') { e.preventDefault(); if (root) openNote(null); }
+  else if (mod && k === 'e') { e.preventDefault(); setRaw(!raw); }
+  else if (mod && k === 'o') { e.preventDefault(); pickFolder(); }
+  else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+}, true);
+
+window.addEventListener('blur', flushSave);
+
+// ---------- Theme menu ----------
+
+function setTheme(t: Theme) {
+  theme = t;
+  store.set('theme', t.name);
+  applyTheme(t);
+  $('theme-name').textContent = t.name;
+}
+function closeMenu() { document.querySelector('.menu')?.remove(); }
+function saveCustomThemes() { store.set('customThemes', JSON.stringify(customThemes)); }
+async function addVsCodeTheme() {
+  const path = await openDialog({ title: 'Choose a VS Code color theme', filters: [{ name: 'VS Code theme', extensions: ['json'] }] });
+  if (typeof path !== 'string') return;
+  try {
+    const t = await loadVsCodeTheme(path, (p) => invoke<string>('read_theme_file', { path: p }));
+    if (builtInThemes.some((b) => b.name === t.name)) t.name += ' (VS Code)';
+    for (const list of [customThemes, themes]) {
+      const i = list.findIndex((x) => x.name === t.name);
+      if (i >= 0) list.splice(i, 1);
+    }
+    customThemes.push(t);
+    themes.push(t);
+    saveCustomThemes();
+    setTheme(t);
+  } catch (err) {
+    alert(`Couldn't load that theme.\n\n${err instanceof Error ? err.message : err}`);
+  }
+}
+function removeTheme(t: Theme) {
+  customThemes.splice(customThemes.indexOf(t), 1);
+  themes.splice(themes.indexOf(t), 1);
+  saveCustomThemes();
+  if (theme === t) setTheme(builtInThemes.find((b) => b.type === t.type) ?? builtInThemes[0]);
+}
+function menuItem(label: string, onClick: () => void, checked?: boolean) {
+  const b = document.createElement('button');
+  b.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemradio');
+  if (checked !== undefined) b.setAttribute('aria-checked', String(checked));
+  b.innerHTML = `<span class="check">${checked ? '✓' : ''}</span>`;
+  const text = document.createElement('span');
+  text.className = 'label';
+  text.textContent = label;
+  b.append(text);
+  b.addEventListener('click', () => { closeMenu(); onClick(); });
+  return b;
+}
+$('theme-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (document.querySelector('.menu')) return closeMenu();
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = '<div class="menu-head">Color theme</div>';
+  for (const t of themes) {
+    const b = menuItem(t.name, () => setTheme(t), t === theme);
+    if (customThemes.includes(t)) {
+      const x = document.createElement('span');
+      x.className = 'menu-x';
+      x.title = `Remove ${t.name}`;
+      x.setAttribute('aria-label', `Remove ${t.name}`);
+      x.textContent = '×';
+      x.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); removeTheme(t); });
+      b.append(x);
+    }
+    menu.append(b);
+  }
+  menu.append(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
+  menu.append(menuItem('Add VS Code theme…', addVsCodeTheme));
+  document.body.append(menu);
+  const r = $('theme-btn').getBoundingClientRect();
+  menu.style.right = `${window.innerWidth - r.right}px`;
+  menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+  (menu.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
+});
+document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.menu')) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+$('theme-name').textContent = theme.name;
+
+// ---------- Sidebar resize ----------
+
+const SIDE_MIN = 200, SIDE_MAX = 560, SIDE_DEFAULT = 280;
+const setSideWidth = (w: number) => {
+  w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
+  document.documentElement.style.setProperty('--side-w', `${w}px`);
+  return w;
+};
+setSideWidth(Number(store.get('sideWidth')) || SIDE_DEFAULT);
+const handle = $('side-resize');
+handle.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  handle.setPointerCapture(e.pointerId);
+  handle.classList.add('active');
+  document.body.classList.add('resizing');
+  const left = document.querySelector('.side')!.getBoundingClientRect().left;
+  const move = (ev: PointerEvent) => setSideWidth(ev.clientX - left);
+  const up = (ev: PointerEvent) => {
+    store.set('sideWidth', String(setSideWidth(ev.clientX - left)));
+    handle.classList.remove('active');
+    document.body.classList.remove('resizing');
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+});
+handle.addEventListener('dblclick', () => store.set('sideWidth', String(setSideWidth(SIDE_DEFAULT))));
+
+// Window controls: the app draws its own title bar (decorations are off in tauri.conf.json).
+const appWindow = getCurrentWindow();
+appWindow.onCloseRequested(async () => { await flushSave(); });
+$('w-min').addEventListener('click', () => appWindow.minimize());
+$('w-max').addEventListener('click', () => appWindow.toggleMaximize());
+$('w-close').addEventListener('click', () => appWindow.close());
+const MAX_ICON = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/></svg>';
+const RESTORE_ICON = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor"/><path d="M2.5 2.5V0.5h7v7h-2" fill="none" stroke="currentColor"/></svg>';
+async function syncMaxButton() {
+  const max = await appWindow.isMaximized();
+  const b = $('w-max');
+  b.innerHTML = max ? RESTORE_ICON : MAX_ICON;
+  b.setAttribute('aria-label', max ? 'Restore' : 'Maximize');
+  b.title = max ? 'Restore' : 'Maximize';
+}
+appWindow.onResized(syncMaxButton);
+syncMaxButton();
+
+renderTop();
+const last = store.get('root');
+if (last) loadFolder(last);
+else $('welcome').hidden = false;
+
+// Lets the browser test page reach the editor; dropped from production builds.
+if (import.meta.env.DEV) (window as unknown as { jotView: EditorView }).jotView = view;

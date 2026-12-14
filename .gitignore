@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# The built app (rebuild with `pnpm tauri build --no-bundle`)
+*.exe
+
+# Local tool settings
+.claude/settings.local.json
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

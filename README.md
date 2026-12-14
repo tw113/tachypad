@@ -1,0 +1,26 @@
+# Jot
+
+A small, fast Markdown notes app for Windows. Point it at any folder and it lists the `.md` notes inside; nothing else is added to the folder.
+
+- **Live preview while you type.** `### ` + space becomes a heading, `- [ ]` a checkbox, links are clickable. Ctrl+E switches to the plain Markdown view.
+- **Tags are plain text**: the last line of a note, like `#idea #todo`, shown as chips you can add and remove.
+- **Group notes** by folder, date or tag; drag a note onto a folder to move the file (links to it are rewritten).
+- **Ctrl+P** jumps to any note by name or text. Ctrl+N new note, Alt+Left back.
+- **Themes**: Light and Dark built in, and any VS Code color theme (`.json`) can be added from the theme menu, including its Markdown syntax colors.
+
+Built with [Tauri 2](https://tauri.app) and [CodeMirror 6](https://codemirror.net), plain TypeScript and no UI framework.
+
+## Develop
+
+Requires Node with pnpm, and Rust.
+
+```powershell
+pnpm install
+pnpm tauri dev          # run the app with hot reload
+pnpm typecheck
+pnpm tauri build --no-bundle   # release build: src-tauri/target/release/jot.exe
+```
+
+The app icon is generated from `src-tauri/app-icon.svg` with `pnpm tauri icon src-tauri/app-icon.svg`.
+
+On Windows, a long project path can push the Rust build past the 260-character path limit; set `CARGO_TARGET_DIR` to a short folder if linking fails with LNK1104. `.npmrc` uses `node-linker=hoisted` for the same reason.

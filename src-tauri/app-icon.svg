@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <!-- Jot app icon: a Markdown hash with a typing caret. Source for `pnpm tauri icon`. -->
+  <rect width="64" height="64" rx="14" fill="#2563EB"/>
+  <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round">
+    <path d="M25 17l-4 30M37 17l-4 30M15 27h26M13 38h26"/>
+  </g>
+  <path d="M49 17v30" stroke="#93C5FD" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

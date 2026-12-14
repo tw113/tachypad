@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jot</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" data-tauri-drag-region>
+      <div class="top-left" data-tauri-drag-region>
+        <button id="back" class="icon-btn" aria-label="Back (Alt+Left)" title="Back (Alt+Left)" disabled>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <span id="filename" class="filename" data-tauri-drag-region></span>
+      </div>
+      <div class="top-mid" data-tauri-drag-region>
+        <button id="jump" class="jump">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>Jump to note…</span><kbd>Ctrl+P</kbd>
+        </button>
+      </div>
+      <div class="top-right" data-tauri-drag-region>
+        <div id="viewtoggle" class="seg" role="group" aria-label="View">
+          <button id="v-preview" aria-pressed="true">Preview</button>
+          <button id="v-raw" aria-pressed="false">Markdown</button>
+        </div>
+      </div>
+      <div class="winctl">
+        <button id="w-min" aria-label="Minimize" title="Minimize"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></svg></button>
+        <button id="w-max" aria-label="Maximize" title="Maximize"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/></svg></button>
+        <button id="w-close" class="close" aria-label="Close" title="Close"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></button>
+      </div>
+    </header>
+
+    <div class="main">
+      <aside class="side" aria-label="Notes">
+        <div class="side-head">
+          <button id="folder" class="folder-btn" title="Open another folder (Ctrl+O)">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span id="folder-name">Open folder…</span>
+          </button>
+          <button id="new-note" class="link-btn" title="New note (Ctrl+N)">+ New note</button>
+        </div>
+        <div id="groupby" class="seg seg-full" role="group" aria-label="Group by">
+          <button data-by="folder">Folder</button>
+          <button data-by="date">Date</button>
+          <button data-by="tag">Tag</button>
+        </div>
+        <div id="list" class="list"></div>
+        <div class="side-foot">Drag a note onto a folder to move the file.</div>
+        <div id="side-resize" class="side-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize, double-click to reset"></div>
+      </aside>
+
+      <section class="editor-wrap" aria-label="Editor">
+        <div id="welcome" class="welcome" hidden>
+          <h1>Jot</h1>
+          <p>Open a folder of Markdown notes. Nothing is added to the folder except your notes.</p>
+          <button id="welcome-open" class="primary">Open folder…</button>
+        </div>
+        <div id="editor" class="editor"></div>
+      </section>
+    </div>
+
+    <footer class="status">
+      <span id="saved" class="saved"><span class="dot"></span><span id="saved-text">Saved</span></span>
+      <span id="count"></span>
+      <span class="spacer"></span>
+      <span>Ctrl+N new</span><span>Ctrl+P jump</span><span>Ctrl+E preview / markdown</span>
+      <button id="theme-btn" class="theme-btn" aria-haspopup="menu" title="Color theme">
+        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+        <span id="theme-name">Light</span>
+      </button>
+    </footer>
+  </div>
+
+  <div id="switcher" class="switcher" hidden>
+    <div class="sw-box" role="dialog" aria-label="Jump to note">
+      <div class="sw-head">
+        <input id="sw-q" placeholder="Search note names and text" aria-label="Search notes" autocomplete="off" spellcheck="false">
+        <kbd>Esc</kbd>
+      </div>
+      <div class="sw-body">
+        <div id="sw-list" class="sw-list" role="listbox"></div>
+        <pre id="sw-preview" class="sw-preview"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// Git sync for the open folder: one status-bar item with a small menu.
+// Git sync for the open folder: one title-bar icon with a small menu.
 // Shown only when the folder is inside a git repository. Sync = commit the
 // notes folder, pull, push (see src-tauri/src/git.rs). Auto-sync is off by
 // default and set per folder, since a folder might sit inside a repo that
@@ -20,6 +20,8 @@ export interface SyncHost {
   /** Re-read the folder after a sync changed files on disk. */
   reload: () => Promise<void>;
   openNote: (path: string) => void;
+  /** Shows a short message, used for sync errors. */
+  notify: (msg: string) => void;
 }
 
 const AUTO_DELAY = 60_000;   // sync this long after the last save
@@ -28,7 +30,7 @@ const isConflictCopy = (p: string) => / \(conflict \d{4}-\d{2}-\d{2}( \d+)?\)\.m
 
 export function createSync(host: SyncHost) {
   const btn = document.getElementById('sync') as HTMLButtonElement;
-  const label = document.getElementById('sync-text')!;
+  const countEl = document.getElementById('sync-count')!;
   let status: GitStatus | null = null;
   let syncing = false;
   let error: string | null = null;
@@ -47,28 +49,28 @@ export function createSync(host: SyncHost) {
     status.branch && `branch ${status.branch}`,
   ].filter(Boolean).join(', ');
 
+  /** The icon's color says the state; a number inside it counts what is waiting; the tooltip has the words. */
   function render() {
     btn.hidden = !active();
     if (!active() || !status) return;
-    const pend = status.changed || status.ahead;
     const conf = conflicts().length;
-    let text: string, kind = '', tip: string;
-    if (syncing) { text = 'Syncing…'; kind = 'busy'; tip = 'Committing, pulling and pushing'; }
-    else if (error) { text = 'Sync failed'; kind = 'warn'; tip = error; }
-    else if (status.busy) { text = 'Repo busy'; kind = 'warn'; tip = 'A merge or rebase is unfinished. Finish it in a terminal.'; }
-    else if (conf) { text = `${conf} conflict${conf === 1 ? '' : 's'}`; kind = 'warn'; tip = 'Notes edited on two machines. Both versions were kept; merge them and delete the copy.'; }
-    else if (!status.hasRemote) { text = pend ? `${status.changed} to commit` : 'Committed'; tip = 'No remote: sync commits locally only'; }
-    else if (status.changed) { text = `${status.changed} change${status.changed === 1 ? '' : 's'}`; tip = 'Not synced yet'; }
-    else if (status.ahead) { text = `${status.ahead} to push`; tip = 'Committed, not pushed yet'; }
-    else if (status.behind) { text = `${status.behind} to pull`; tip = 'New changes on the remote'; }
-    else { text = 'Synced'; tip = lastSync ? `Last synced ${ago(lastSync)}` : 'Up to date'; }
-    const short = status.repoName.split('/').pop() || 'Repository';
-    label.replaceChildren(
-      Object.assign(document.createElement('span'), { className: 'sync-repo', textContent: short }),
-      Object.assign(document.createElement('span'), { className: 'sync-state', textContent: text }),
-    );
-    btn.className = 'sync-btn ' + kind;
-    btn.title = `${where()}\n${tip}. Click for sync options.`;
+    let kind = '', tip: string, count = 0;
+    if (syncing) { kind = 'busy'; tip = 'Syncing: committing, pulling and pushing'; }
+    else if (error) { kind = 'warn'; tip = 'Sync failed\n' + error; }
+    else if (status.busy) { kind = 'warn'; tip = 'A merge or rebase is unfinished. Finish it in a terminal.'; }
+    else if (conf) { kind = 'warn'; count = conf; tip = `${conf} conflict${conf === 1 ? '' : 's'}: notes edited on two machines. Both versions were kept; merge them and delete the copy.`; }
+    else if (!status.hasRemote) { kind = status.changed ? 'pend' : ''; count = status.changed; tip = status.changed ? `${status.changed} change${status.changed === 1 ? '' : 's'} to commit (no remote)` : 'Committed (no remote)'; }
+    else if (status.changed) { kind = 'pend'; count = status.changed; tip = `${status.changed} change${status.changed === 1 ? '' : 's'} not synced yet`; }
+    else if (status.ahead) { kind = 'pend'; count = status.ahead; tip = `${status.ahead} commit${status.ahead === 1 ? '' : 's'} to push`; }
+    else if (status.behind) { kind = 'pend'; count = status.behind; tip = `${status.behind} change${status.behind === 1 ? '' : 's'} to pull`; }
+    else { tip = 'Synced' + (lastSync ? ` ${ago(lastSync)}` : ''); }
+    // The count sits inside the arrows, where the check goes when synced; the tooltip has the exact number.
+    const shown = count && !syncing ? String(Math.min(count, 99)) : '';
+    countEl.textContent = shown;
+    countEl.setAttribute('class', 'g-num' + (shown.length > 1 ? ' two' : ''));
+    btn.className = 'stat sync-btn ' + kind + (shown ? ' counted' : '');
+    btn.dataset.tip = `${tip}\n${where()}`;
+    btn.setAttribute('aria-label', `Sync: ${tip}`);
   }
 
   async function update(fetch = false) {
@@ -95,6 +97,7 @@ export function createSync(host: SyncHost) {
       if (res.conflicts.length) host.openNote(res.conflicts[0]);
     } catch (err) {
       error = String(err);
+      host.notify('Sync failed: ' + error);
     } finally {
       syncing = false;
     }
@@ -118,7 +121,7 @@ export function createSync(host: SyncHost) {
       Object.assign(document.createElement('div'), { className: 'name', textContent: status.repoName || 'Repository' }),
       Object.assign(document.createElement('div'), {
         className: 'where',
-        textContent: [status.remoteHost || 'No remote', status.branch && `branch ${status.branch}`].filter(Boolean).join(' · '),
+        textContent: [status.remoteHost || 'No remote', status.branch && `branch ${status.branch}`].filter(Boolean).join(', '),
       }),
     );
     menu.append(head);
@@ -153,8 +156,8 @@ export function createSync(host: SyncHost) {
     }
     document.body.append(menu);
     const r = btn.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, r.left)}px`;
-    menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+    menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    menu.style.top = `${r.bottom + 6}px`;
     (menu.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
   }
 

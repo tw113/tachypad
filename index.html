@@ -23,9 +23,30 @@
         </button>
       </div>
       <div class="top-right" data-tauri-drag-region>
+        <div class="stats">
+          <span id="saved" class="stat saved" role="img" aria-label="Saved" data-tip="Saved">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path class="g-disk" d="M6.1 3.6h9.8l4.5 4.5v9.8a2.5 2.5 0 0 1-2.5 2.5H6.1a2.5 2.5 0 0 1-2.5-2.5V6.1a2.5 2.5 0 0 1 2.5-2.5z"/>
+              <path class="g-disk" d="M8.2 3.6v3.3a1 1 0 0 0 1 1h5.1a1 1 0 0 0 1-1V3.6"/>
+              <path class="g-ok" d="M9.3 14.6l1.9 1.9 3.5-3.6"/>
+              <circle class="g-busy" cx="12" cy="14.6" r="2.8" stroke-dasharray="12 6"/>
+              <path class="g-err" d="M12 11.9v2.9M12 17.4v.01"/>
+            </svg>
+          </span>
+          <button id="sync" class="stat sync-btn" hidden aria-haspopup="menu" aria-label="Sync">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19.6 10.6A7.8 7.8 0 0 0 6 6.6L4.2 8.4"/>
+              <path d="M4.2 4.4v4h4"/>
+              <path d="M4.4 13.4A7.8 7.8 0 0 0 18 17.4l1.8-1.8"/>
+              <path d="M19.8 19.6v-4h-4"/>
+              <path class="g-ok" d="M9.7 12.1l1.6 1.6 3-3.1"/>
+              <text id="sync-count" class="g-num" x="12" y="12.2" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none"></text>
+            </svg>
+          </button>
+        </div>
         <div id="viewtoggle" class="seg" role="group" aria-label="View">
-          <button id="v-preview" aria-pressed="true">Preview</button>
-          <button id="v-raw" aria-pressed="false">Markdown</button>
+          <button id="v-preview" aria-pressed="true" title="Preview (Ctrl+E)">Preview</button>
+          <button id="v-raw" aria-pressed="false" title="Markdown (Ctrl+E)">Markdown</button>
         </div>
       </div>
       <div class="winctl">
@@ -50,7 +71,14 @@
           <button data-by="tag">Tag</button>
         </div>
         <div id="list" class="list"></div>
-        <div class="side-foot">Drag a note onto a folder to move the file.</div>
+        <div class="side-foot">
+          <button id="theme-btn" class="stat theme-btn" aria-haspopup="menu" aria-label="Color theme">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="12" cy="12" r="8.2"/>
+              <path d="M12 5.6a6.4 6.4 0 0 0 0 12.8z" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+        </div>
         <div id="side-resize" class="side-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize, double-click to reset"></div>
       </aside>
 
@@ -72,23 +100,10 @@
           <div id="editor" class="editor"></div>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>
+        <div id="tip" class="tip" role="tooltip" hidden></div>
       </section>
     </div>
 
-    <footer class="status">
-      <span id="saved" class="saved"><span class="dot"></span><span id="saved-text">Saved</span></span>
-      <span id="count"></span>
-      <button id="sync" class="sync-btn" hidden aria-haspopup="menu">
-        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3.5-11 6"/></svg>
-        <span id="sync-text">Synced</span>
-      </button>
-      <span class="spacer"></span>
-      <span>Ctrl+N new</span><span>Ctrl+P jump</span><span>Ctrl+E preview / markdown</span>
-      <button id="theme-btn" class="theme-btn" aria-haspopup="menu" title="Color theme">
-        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
-        <span id="theme-name">Light</span>
-      </button>
-    </footer>
   </div>
 
   <div id="switcher" class="switcher" hidden>

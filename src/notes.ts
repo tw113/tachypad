@@ -233,7 +233,7 @@ export function whenLabel(mtime: number, now = Date.now()): string {
   const d = new Date(mtime);
   const start = new Date(now); start.setHours(0, 0, 0, 0);
   const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (mtime >= start.getTime()) return 'Today · ' + time;
-  if (mtime >= start.getTime() - 86400000) return 'Yesterday · ' + time;
+  if (mtime >= start.getTime()) return 'Today ' + time;
+  if (mtime >= start.getTime() - 86400000) return 'Yesterday ' + time;
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === start.getFullYear() ? undefined : 'numeric' });
 }

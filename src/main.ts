@@ -173,9 +173,14 @@ async function flushSave() {
   }
 }
 
+/** The save icon: a green check when saved, an amber spinner while writing, red with the error. */
 function setSaved(state: 'saved' | 'pending' | 'error', msg = '') {
-  $('saved').className = 'saved ' + (state === 'saved' ? '' : state);
-  $('saved-text').textContent = state === 'saved' ? 'Saved' : state === 'pending' ? 'Saving…' : 'Not saved: ' + msg;
+  const icon = $('saved');
+  const tip = state === 'saved' ? 'Saved' : state === 'pending' ? 'Saving' : 'Not saved\n' + msg;
+  icon.className = 'stat saved ' + (state === 'saved' ? '' : state);
+  icon.dataset.tip = tip;
+  icon.setAttribute('aria-label', tip.replace('\n', ': '));
+  if (state === 'error') toast('Not saved: ' + msg, 6000);
 }
 
 function replaceDoc(text: string) {
@@ -281,6 +286,7 @@ const sync = createSync({
   flushSave,
   reload: refresh,
   openNote: (p) => openNote(p),
+  notify: (msg) => toast(msg, 6000),
 });
 
 function moveNote(from: string, folder: string) {
@@ -531,13 +537,40 @@ for (const a of NOTE_ACTIONS) {
 }
 
 let toastTimer = 0;
-function toast(msg: string) {
+function toast(msg: string, ms = 2600) {
   const t = $('toast');
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (t.hidden = true), 2600);
+  toastTimer = window.setTimeout(() => (t.hidden = true), ms);
 }
+
+// ---------- Tooltips: the title-bar icons explain themselves on hover ----------
+
+let tipFor: HTMLElement | null = null;
+function showTip(target: HTMLElement) {
+  const tip = $('tip');
+  tipFor = target;
+  tip.textContent = target.dataset.tip || '';
+  tip.hidden = !tip.textContent || !!document.querySelector('.menu');
+  if (tip.hidden) return;
+  const r = target.getBoundingClientRect();
+  const w = tip.offsetWidth;
+  tip.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  // Below the icon, or above it when it sits at the bottom of the window.
+  const below = r.bottom + 8 + tip.offsetHeight < window.innerHeight;
+  tip.style.top = `${below ? r.bottom + 8 : r.top - 8 - tip.offsetHeight}px`;
+}
+function hideTip() { tipFor = null; $('tip').hidden = true; }
+for (const ev of ['mouseover', 'focusin'] as const) {
+  document.addEventListener(ev, (e) => {
+    const t = (e.target as Element).closest<HTMLElement>('[data-tip]');
+    if (t && t !== tipFor) showTip(t);
+    else if (!t && tipFor) hideTip();
+  });
+}
+document.addEventListener('focusout', hideTip);
+document.addEventListener('mousedown', hideTip);
 
 // ---------- Rendering ----------
 
@@ -559,7 +592,7 @@ function renderTop() {
     fn.replaceChildren(el('span', { cls: 'dir' }, d ? d + '/' : ''), el('span', { cls: 'name' }, baseName(sel)));
     fn.title = sel;
   } else {
-    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · give it a title' : ''));
+    fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note' : ''));
     fn.title = '';
   }
   $('note-actions').hidden = !sel;
@@ -567,14 +600,15 @@ function renderTop() {
   ($('back') as HTMLButtonElement).disabled = !hist.some((p) => notes.has(p) && p !== sel);
   $('v-preview').setAttribute('aria-pressed', String(!raw));
   $('v-raw').setAttribute('aria-pressed', String(raw));
-  $('count').textContent = root ? `${notes.size} note${notes.size === 1 ? '' : 's'}` : '';
+  $('saved').hidden = !root;
   document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.by === groupBy)));
 }
 
 /** Date, plus the file name when the note's title isn't its file name yet. */
-function subtitle(n: Note, byFolder: boolean) {
-  if (!byFolder) return `${n.path} · ${whenLabel(n.mtime)}`;
-  return titleOf(n) === stemOf(n.path) ? whenLabel(n.mtime) : `${baseName(n.path)} · ${whenLabel(n.mtime)}`;
+function subtitle(n: Note, byFolder: boolean): HTMLElement[] {
+  const when = el('span', {}, whenLabel(n.mtime));
+  if (!byFolder) return [el('span', {}, n.path), when];
+  return titleOf(n) === stemOf(n.path) ? [when] : [el('span', {}, baseName(n.path)), when];
 }
 
 let listFrame = 0;
@@ -608,7 +642,7 @@ function renderList() {
       for (const n of g.notes) {
         const row = el('button', { cls: 'row', draggable: byFolder, title: n.path },
           el('span', { cls: 't' }, titleOf(n)),
-          el('span', { cls: 's' }, subtitle(n, byFolder)));
+          el('span', { cls: 's' }, ...subtitle(n, byFolder)));
         row.setAttribute('aria-current', String(n.path === sel));
         row.addEventListener('click', () => openNote(n.path));
         row.addEventListener('dragstart', (e) => { dragPath = n.path; e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', n.path); });
@@ -743,7 +777,7 @@ function setTheme(t: Theme) {
   theme = t;
   store.set('theme', t.name);
   applyTheme(t);
-  $('theme-name').textContent = t.name;
+  $('theme-btn').dataset.tip = 'Theme: ' + t.name;
 }
 function closeMenu() { document.querySelector('.menu')?.remove(); }
 function saveCustomThemes() { store.set('customThemes', JSON.stringify(customThemes)); }
@@ -807,13 +841,13 @@ $('theme-btn').addEventListener('click', (e) => {
   menu.append(menuItem('Add VS Code theme…', addVsCodeTheme));
   document.body.append(menu);
   const r = $('theme-btn').getBoundingClientRect();
-  menu.style.right = `${window.innerWidth - r.right}px`;
+  menu.style.left = `${r.left}px`;
   menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
   (menu.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
 });
 document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.menu')) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
-$('theme-name').textContent = theme.name;
+$('theme-btn').dataset.tip = 'Theme: ' + theme.name;
 
 // ---------- Sidebar resize ----------
 

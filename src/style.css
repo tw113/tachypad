@@ -180,3 +180,35 @@ body.resizing { cursor: col-resize; user-select: none; }
 .menu-info.warn { color: var(--warn); }
 .menu button kbd { margin-left: auto; padding-left: 16px; }
 .menu button:disabled { opacity: .45; }
+
+/* Note actions: right-click menu and the icon bar on the open note */
+.note-actions { position: absolute; top: 8px; right: 18px; z-index: 3; display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); opacity: .55; transition: opacity .12s; }
+.note-actions[hidden] { display: none; }
+.note-actions:hover, .note-actions:focus-within { opacity: 1; }
+.note-actions .icon-btn { width: 28px; height: 28px; color: var(--muted); }
+.note-actions .icon-btn:hover { color: var(--ink); }
+.note-actions .icon-btn.danger:hover, .menu button.danger:hover, .menu button.danger:focus-visible { color: #D13438; }
+.menu .ico { width: 15px; height: 15px; flex-shrink: 0; display: flex; color: var(--muted); }
+.menu button.danger:hover .ico { color: inherit; }
+.menu button kbd { font: 11px var(--sans); color: var(--faint); }
+.note-menu { min-width: 210px; }
+.note-menu .menu-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* In-app dialogs (rename, delete) */
+.modal-back { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.3); display: flex; align-items: flex-start; justify-content: center; padding-top: 120px; }
+.modal { width: min(400px, 90vw); padding: 18px 18px 14px; background: var(--widget-bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px var(--shadow); }
+.modal h2 { margin: 0 0 8px; font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
+.modal p { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.modal input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); font: 14px var(--sans); outline: none; }
+.modal input:focus { border-color: var(--accent); }
+.modal-err { min-height: 18px; padding-top: 4px; font-size: 12px; color: #D13438; }
+.modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.modal-btns button { height: 30px; padding: 0 14px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--ink); font-size: 13px; }
+.modal-btns button:hover { background: var(--hover); }
+.modal-btns .primary-sm { border-color: transparent; background: var(--btn-bg); color: var(--btn-fg); font-weight: 600; }
+.modal-btns .primary-sm:hover { background: var(--btn-hover); }
+.modal-btns .danger { border-color: transparent; background: #C42B1C; color: #fff; font-weight: 600; }
+.modal-btns .danger:hover { background: #A52317; }
+
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; padding: 7px 14px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12.5px; box-shadow: 0 6px 18px var(--shadow); pointer-events: none; }
+.toast[hidden] { display: none; }

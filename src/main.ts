@@ -10,6 +10,9 @@ import { syntaxHighlighting } from '@codemirror/language';
 import { livePreview } from './livepreview';
 import { markdownHighlighter, markdownSyntaxTags } from './syntax';
 import { createSync } from './sync';
+import {
+  ActionId, NOTE_ACTIONS, askName, confirmDelete, duplicatePath, noteLink, renamedPath, stem,
+} from './noteactions';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
 import {
   Note, GroupBy, baseName, dirOf, groupNotes, newNotePath, resolveLink, rewriteLinksAfterMove,
@@ -219,10 +222,14 @@ const sync = createSync({
   openNote: (p) => openNote(p),
 });
 
-async function moveNote(from: string, folder: string) {
-  if (!root) return;
-  const to = (folder ? folder + '/' : '') + baseName(from);
-  if (to === from || notes.has(to)) return;
+function moveNote(from: string, folder: string) {
+  return relocate(from, (folder ? folder + '/' : '') + baseName(from));
+}
+
+/** Moves or renames a note on disk and keeps links to and from it working. */
+async function relocate(from: string, to: string) {
+  if (!root || to === from || !notes.has(from)) return;
+  if (notes.has(to) && to.toLowerCase() !== from.toLowerCase()) return;
   await flushSave();
   try {
     await invoke('move_note', { root, from, to });
@@ -244,6 +251,156 @@ async function moveNote(from: string, folder: string) {
   if (sel && view.state.doc.toString() !== notes.get(sel)!.content) replaceDoc(notes.get(sel)!.content);
   renderTop();
   renderList();
+}
+
+// ---------- Note actions (right-click menu and the open note's icon bar) ----------
+
+async function renameNote(path: string) {
+  const name = await askName('Rename note', stem(path), (v) => {
+    const r = renamedPath(path, v);
+    if ('error' in r) return r.error;
+    if (notes.has(r.path) && r.path.toLowerCase() !== path.toLowerCase()) return 'A note with that name is already in this folder.';
+    return null;
+  });
+  if (name === null) return;
+  const r = renamedPath(path, name);
+  if ('path' in r) await relocate(path, r.path);
+}
+
+async function duplicateNote(path: string) {
+  const n = notes.get(path);
+  if (!root || !n) return;
+  await flushSave();
+  const to = duplicatePath(path, (p) => notes.has(p));
+  try {
+    const mtime = await invoke<number>('write_note', { root, path: to, content: n.content });
+    notes.set(to, { path: to, content: n.content, mtime });
+  } catch (err) { setSaved('error', String(err)); return; }
+  openNote(to);
+}
+
+async function deleteNote(path: string) {
+  const n = notes.get(path);
+  if (!root || !n || !(await confirmDelete(titleOf(n)))) return;
+  await flushSave(); // the Recycle Bin gets the latest text
+  try {
+    await invoke('trash_note', { root, path });
+  } catch (err) { setSaved('error', String(err)); return; }
+  notes.delete(path);
+  states.delete(path);
+  if (sel === path) {
+    sel = null;
+    const prev = [...hist].reverse().find((p) => notes.has(p));
+    const newest = [...notes.values()].sort((a, b) => b.mtime - a.mtime)[0];
+    openNote(prev ?? newest?.path ?? null, false);
+  } else {
+    renderTop();
+    renderList();
+  }
+  toast(`Moved “${titleOf(n)}” to the Recycle Bin`);
+}
+
+async function copyLink(path: string) {
+  const n = notes.get(path);
+  if (!n) return;
+  const text = noteLink(path, titleOf(n));
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    // Older clipboard route, for when the async API is refused.
+    const ta = el('textarea', { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    ok = document.execCommand('copy');
+    ta.remove();
+  }
+  toast(ok ? 'Link copied. Paste it into any note.' : 'Couldn’t copy the link');
+}
+
+function runAction(id: ActionId, path: string, anchor: { x: number; y: number }) {
+  if (!notes.has(path)) return;
+  if (id === 'rename') renameNote(path);
+  else if (id === 'move') showMoveMenu(path, anchor);
+  else if (id === 'duplicate') duplicateNote(path);
+  else if (id === 'copyLink') copyLink(path);
+  else if (id === 'reveal') invoke('reveal_note', { root, path }).catch((e) => setSaved('error', String(e)));
+  else if (id === 'delete') deleteNote(path);
+}
+
+/** Puts a menu at (x, y), kept inside the window. */
+function placeMenu(menu: HTMLElement, at: { x: number; y: number }) {
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(at.x, window.innerWidth - r.width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(at.y, window.innerHeight - r.height - 4))}px`;
+  (menu.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
+}
+
+function showNoteMenu(path: string, at: { x: number; y: number }) {
+  closeMenu();
+  const menu = el('div', { cls: 'menu note-menu' });
+  menu.setAttribute('role', 'menu');
+  menu.append(el('div', { cls: 'menu-head' }, titleOf(notes.get(path)!)));
+  for (const a of NOTE_ACTIONS) {
+    if (a.id === 'delete') menu.append(el('div', { cls: 'menu-sep' }));
+    const b = el('button', { cls: a.danger ? 'danger' : '' });
+    b.setAttribute('role', 'menuitem');
+    b.innerHTML = `<span class="ico">${a.icon}</span>`;
+    b.append(el('span', { cls: 'label' }, a.label));
+    if (a.key) b.append(el('kbd', {}, a.key));
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeMenu(); runAction(a.id, path, at); });
+    menu.append(b);
+  }
+  placeMenu(menu, at);
+}
+
+function showMoveMenu(path: string, at: { x: number; y: number }) {
+  closeMenu();
+  const here = dirOf(path);
+  const menu = el('div', { cls: 'menu note-menu' });
+  menu.setAttribute('role', 'menu');
+  menu.append(el('div', { cls: 'menu-head' }, `Move “${titleOf(notes.get(path)!)}” to`));
+  for (const f of ['', ...folders]) {
+    const b = el('button');
+    b.setAttribute('role', 'menuitem');
+    b.disabled = f === here || notes.has((f ? f + '/' : '') + baseName(path));
+    b.innerHTML = `<span class="check">${f === here ? '✓' : ''}</span>`;
+    b.append(el('span', { cls: 'label' }, f || 'Top level'));
+    b.title = f || 'The top of the open folder';
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeMenu(); moveNote(path, f); });
+    menu.append(b);
+  }
+  placeMenu(menu, at);
+}
+
+// The icon bar at the top right of the open note.
+const noteBar = $('note-actions');
+for (const a of NOTE_ACTIONS) {
+  const b = el('button', { cls: 'icon-btn' + (a.danger ? ' danger' : '') });
+  b.innerHTML = a.icon;
+  const tip = a.label.replace('…', '') + (a.key && a.id === 'rename' ? ` (${a.key})` : '');
+  b.title = tip;
+  b.setAttribute('aria-label', tip);
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!sel) return;
+    if (a.id === 'move' && document.querySelector('.menu')) return closeMenu();
+    const r = b.getBoundingClientRect();
+    runAction(a.id, sel, { x: r.right - 200, y: r.bottom + 4 });
+  });
+  noteBar.append(b);
+}
+
+let toastTimer = 0;
+function toast(msg: string) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.hidden = true), 2600);
 }
 
 // ---------- Rendering ----------
@@ -269,6 +426,7 @@ function renderTop() {
     fn.replaceChildren(el('span', { cls: 'dir' }, root ? 'New note · saved when you start typing' : ''));
     fn.title = '';
   }
+  $('note-actions').hidden = !sel;
   ($('back') as HTMLButtonElement).disabled = !hist.some((p) => notes.has(p) && p !== sel);
   $('v-preview').setAttribute('aria-pressed', String(!raw));
   $('v-raw').setAttribute('aria-pressed', String(raw));
@@ -312,6 +470,16 @@ function renderList() {
         row.addEventListener('click', () => openNote(n.path));
         row.addEventListener('dragstart', (e) => { dragPath = n.path; e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', n.path); });
         row.addEventListener('dragend', () => { dragPath = null; });
+        row.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const r = row.getBoundingClientRect();
+          // The keyboard menu key reports (0, 0): open beside the row instead.
+          showNoteMenu(n.path, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left + 24, y: r.bottom });
+        });
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'F2') { e.preventDefault(); renameNote(n.path); }
+          else if (e.key === 'Delete') { e.preventDefault(); deleteNote(n.path); }
+        });
         box.append(row);
       }
       if (!g.notes.length) box.append(el('span', { cls: 'empty' }, 'Empty. Drag notes here.'));
@@ -421,6 +589,7 @@ window.addEventListener('keydown', (e) => {
   else if (mod && k === 'o') { e.preventDefault(); pickFolder(); }
   else if (mod && k === 's') { e.preventDefault(); if (sync.isRepo()) sync.syncNow(); else flushSave(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+  else if (e.key === 'F2' && sel && !(e.target as Element).closest('.row, .modal, input')) { e.preventDefault(); renameNote(sel); }
 }, true);
 
 window.addEventListener('blur', flushSave);

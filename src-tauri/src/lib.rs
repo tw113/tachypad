@@ -116,13 +116,43 @@ fn write_note(root: String, path: String, content: String) -> Result<u64, String
 fn move_note(root: String, from: String, to: String) -> Result<(), String> {
     let src = resolve(&root, &from)?;
     let dst = resolve(&root, &to)?;
-    if dst.exists() {
+    // A rename that only changes letter case is the same file on Windows.
+    let case_only = from.to_lowercase() == to.to_lowercase();
+    if dst.exists() && !case_only {
         return Err(format!("{to} already exists"));
     }
     if let Some(parent) = dst.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     fs::rename(src, dst).map_err(|e| e.to_string())
+}
+
+/// Sends a note to the Recycle Bin, so a delete can be undone from Windows.
+#[tauri::command]
+fn trash_note(root: String, path: String) -> Result<(), String> {
+    let target = resolve(&root, &path)?;
+    if !target.is_file() {
+        return Err(format!("{path} not found"));
+    }
+    trash::delete(&target).map_err(|e| e.to_string())
+}
+
+/// Opens File Explorer with the note selected.
+#[tauri::command]
+fn reveal_note(root: String, path: String) -> Result<(), String> {
+    let target = resolve(&root, &path)?;
+    let target = target.to_string_lossy().replace('/', "\\");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{target}\""))
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    let _ = target;
+    Ok(())
 }
 
 /// Reads a VS Code theme file the user picked (or one it includes). Only .json, at most 2 MB.
@@ -178,7 +208,8 @@ pub fn run() {
         .manage(WatchState::default())
         .manage(git::SyncLock::default())
         .invoke_handler(tauri::generate_handler![
-            list_folder, write_note, move_note, create_folder, watch_folder, read_theme_file,
+            list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
+            read_theme_file,
             git::git_status, git::git_sync
         ])
         .run(tauri::generate_context!())

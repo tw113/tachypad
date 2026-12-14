@@ -4,24 +4,15 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 
 ## Ideas
 
-- [ ] **Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.
-
+- [ ] ~~**Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.~~
 - [ ] Multiple directories: on tabs or? 
-
 - [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
-
 - [ ] **Remember the window's size and position** between launches.
-
 - [ ] **Tasks across the folder**: one view of every unchecked `- [ ]` in all notes; click to jump to it or tick it off there.
-
 - [ ] **Explorer integration**: "Open folder in Tachdown" on the right-click menu, and a preview of `.md` files in File Explorer's preview pane.
-
 - [ ] **Merge on outside edits**: when a note changes on disk while you are editing it, show a simple merge instead of keeping only one version.
-
 - [ ] **Ctrl+P shows the matching line** under each result.
-
 - [ ] **Escape hides the window** after Ctrl+Alt+J brings it up (Escape already closes menus, so this needs care).
-
 - [ ] **Stale sync nudge**: turn the waiting-changes ring orange only when changes have gone unsynced for a long time.
 - [ ] **Render tables in Preview**: smart paste writes Markdown tables, but Preview still shows them as raw `|` text.
 

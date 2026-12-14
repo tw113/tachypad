@@ -27,6 +27,6 @@ cargo test --manifest-path src-tauri/Cargo.toml   # git sync tests (needs git)
 pnpm tauri build --no-bundle   # release build: src-tauri/target/release/tachdown.exe
 ```
 
-The app icon is generated from `src-tauri/app-icon.png` (vector source: `app-icon.svg`) with `pnpm tauri icon src-tauri/app-icon.png`.
+The app icon is generated from `src-tauri/app-icon.svg` with `pnpm tauri icon src-tauri/app-icon.svg` (then delete the `icons/android` and `icons/ios` folders it also makes).
 
 On Windows, a long project path can push the Rust build past the 260-character path limit; set `CARGO_TARGET_DIR` to a short folder if linking fails with LNK1104. `.npmrc` uses `node-linker=hoisted` for the same reason.

@@ -8,7 +8,7 @@
                     "build":  "tsc --noEmit \u0026\u0026 vite build",
                     "tauri":  "tauri",
                     "typecheck":  "tsc --noEmit",
-                    "app":  "tauri build --no-bundle && node -e \"require('fs').copyFileSync('src-tauri/target/release/tachdown.exe', 'Tachdown.exe'); console.log('Copied to Tachdown.exe')\""
+                    "app":  "tauri build --no-bundle && node -e \"try { require('fs').copyFileSync('src-tauri/target/release/tachdown.exe', 'Tachdown.exe'); console.log('Copied to Tachdown.exe') } catch (e) { console.error(e.code === 'EBUSY' ? 'Tachdown.exe is in use: quit Tachdown from the tray, then run pnpm app again.' : e.message); process.exit(1) }\""
                 },
     "dependencies":  {
                          "@codemirror/commands":  "^6.8.0",

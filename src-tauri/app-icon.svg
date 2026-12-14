@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Tachdown app icon: stylized tau (τ). Source for `pnpm tauri icon`. -->
-  <rect width="1024" height="1024" fill="#FFFFFF"/>
+  <!-- Tachdown app icon: stylized tau (τ) on a white rounded tile. Source for `pnpm tauri icon`. -->
+  <rect x="40" y="40" width="944" height="944" rx="216" fill="#FFFFFF"/>
+  <rect x="44" y="44" width="936" height="936" rx="212" fill="none" stroke="#D9D5CE" stroke-width="8"/>
   <path fill="#000000" d="M340 256 L671 256 L536 604 L528 626 L524 645 L524 662 L526 672 L530 682 L537 692 L546 700 L559 707 L580 712 L601 712 L616 709 L625 706 L646 695 L657 687 L676 669 L689 653 L700 635 L725 648 L711 676 L691 705 L666 731 L644 747 L631 754 L613 761 L597 765 L580 767 L546 765 L522 758 L501 747 L484 732 L473 717 L467 705 L460 681 L459 649 L465 620 L586 318 L407 317 L395 319 L374 328 L356 343 L347 354 L335 374 L325 399 L298 394 L340 256 Z"/>
 </svg>

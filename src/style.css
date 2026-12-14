@@ -1,12 +1,12 @@
 :root {
   --tz: 1; /* text zoom, set from the settings menu and Ctrl +/- */
   /* Colors are set from the active theme by themes.ts; these are the Light defaults. */
-  --bg: #fff; --ink: #1F2328; --muted: #57606A; --faint: #8C959F; --line: #E3E6EA; --soft: #F6F7F9;
-  --hover: #ECEEF2; --accent: #2563EB; --accent-soft: #DCE6FB; --focus: #2563EB;
-  --btn-bg: #2563EB; --btn-fg: #fff; --btn-hover: #1D4ED8; --sel: #CFE0FB; --cursor: #1F2328;
-  --input-bg: #F6F7F9; --input-border: #D0D4DA; --code-bg: #F1F3F5; --quote: #D0D4DA;
-  --widget-bg: #fff; --shadow: #0F172A40; --ok: #1A7F37; --warn: #BF8700; --err: #CF222E;
-  --find: #FFD33D66; --find-cur: #FFAB2E;
+  --bg: #FDFCFA; --ink: #1C1B19; --muted: #6B6862; --faint: #A19D96; --line: #E8E5E0; --soft: #F6F4F1;
+  --hover: #EDEAE5; --accent: #1C1B19; --accent-soft: #E6E2DB; --focus: #3A3833;
+  --btn-bg: #1C1B19; --btn-fg: #FDFCFA; --btn-hover: #36342F; --sel: #E2DED6; --cursor: #1C1B19;
+  --input-bg: #F6F4F1; --input-border: #D9D5CE; --code-bg: #F2EFEA; --quote: #D6D2CA;
+  --widget-bg: #fff; --shadow: #1C1B192E; --ok: #3D7A4E; --warn: #A06A12; --err: #B83A2E;
+  --find: #F2D27A80; --find-cur: #E8B64C;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   color-scheme: light;
@@ -299,3 +299,6 @@ mark.sr-hit, .editor .cm-find { background: var(--find); color: inherit; border-
 .folder-menu .label { display: flex; flex-direction: column; }
 .folder-menu .fname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .folder-menu .fwhere { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+
+/* App logo at the left of the title bar */
+.brand-mark { flex-shrink: 0; margin: 0 6px 0 2px; color: var(--ink); }

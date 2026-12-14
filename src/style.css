@@ -161,3 +161,14 @@ body.resizing { cursor: col-resize; user-select: none; }
 .menu button:hover .menu-x { visibility: visible; }
 .menu-x:hover { background: var(--line); color: var(--ink); }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+/* Git sync */
+.sync-btn { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 12px; }
+.sync-btn:hover { background: var(--hover); color: var(--ink); }
+.sync-btn.warn { color: var(--warn); }
+.sync-btn.busy svg { animation: jot-pulse 1s ease-in-out infinite alternate; }
+@keyframes jot-pulse { from { opacity: 1; } to { opacity: .3; } }
+.menu-info { padding: 2px 10px 6px; max-width: 300px; font-size: 12px; color: var(--muted); white-space: normal; }
+.menu-info.warn { color: var(--warn); }
+.menu button kbd { margin-left: auto; padding-left: 16px; }
+.menu button:disabled { opacity: .45; }

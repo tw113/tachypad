@@ -6,6 +6,7 @@ A small, fast Markdown notes app for Windows. Point it at any folder and it list
 - **Tags are plain text**: the last line of a note, like `#idea #todo`, shown as chips you can add and remove.
 - **Group notes** by folder, date or tag; drag a note onto a folder to move the file (links to it are rewritten).
 - **Ctrl+P** jumps to any note by name or text. Ctrl+N new note, Alt+Left back.
+- **Git sync**: when the notes folder is in a git repo, a status-bar item shows whether it's synced. Ctrl+S (or Sync now) commits the notes folder, pulls and pushes using your installed git and its sign-in. Auto-sync can be turned on per folder. If a note changed on two machines, both versions are kept: the other machine's text stays in the note and yours is saved as `note (conflict YYYY-MM-DD).md`.
 - **Themes**: Light and Dark built in, and any VS Code color theme (`.json`) can be added from the theme menu, including its Markdown syntax colors.
 
 Built with [Tauri 2](https://tauri.app) and [CodeMirror 6](https://codemirror.net), plain TypeScript and no UI framework.
@@ -18,6 +19,7 @@ Requires Node with pnpm, and Rust.
 pnpm install
 pnpm tauri dev          # run the app with hot reload
 pnpm typecheck
+cargo test --manifest-path src-tauri/Cargo.toml   # git sync tests (needs git)
 pnpm tauri build --no-bundle   # release build: src-tauri/target/release/jot.exe
 ```
 

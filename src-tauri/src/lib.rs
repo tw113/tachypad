@@ -2,6 +2,8 @@
 //! no index files, nothing written into the folder except the notes themselves.
 //! Paths crossing the bridge are relative to the open folder, with `/` separators.
 
+mod git;
+
 use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
 use std::fs;
@@ -174,7 +176,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(WatchState::default())
-        .invoke_handler(tauri::generate_handler![list_folder, write_note, move_note, create_folder, watch_folder, read_theme_file])
+        .manage(git::SyncLock::default())
+        .invoke_handler(tauri::generate_handler![
+            list_folder, write_note, move_note, create_folder, watch_folder, read_theme_file,
+            git::git_status, git::git_sync
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Jot");
 }

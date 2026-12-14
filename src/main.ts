@@ -9,6 +9,7 @@ import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-mar
 import { syntaxHighlighting } from '@codemirror/language';
 import { livePreview } from './livepreview';
 import { markdownHighlighter, markdownSyntaxTags } from './syntax';
+import { createSync } from './sync';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
 import {
   Note, GroupBy, baseName, dirOf, groupNotes, newNotePath, resolveLink, rewriteLinksAfterMove,
@@ -95,6 +96,8 @@ function onEdit(text: string) {
 
 async function flushSave() {
   clearTimeout(saveTimer);
+  // Don't write files while git is rewriting them; the save happens right after.
+  while (sync.isSyncing()) await new Promise((r) => setTimeout(r, 150));
   if (!pending || !root) return;
   const { path, text } = pending;
   pending = null;
@@ -103,6 +106,7 @@ async function flushSave() {
     const n = notes.get(path);
     if (n && n.content === text) n.mtime = mtime;
     if (!pending) setSaved('saved');
+    sync.saved();
   } catch (err) {
     setSaved('error', String(err));
   }
@@ -187,6 +191,7 @@ async function loadFolder(path: string) {
     $('welcome').hidden = true;
     const newest = [...notes.values()].sort((a, b) => b.mtime - a.mtime)[0];
     openNote(newest ? newest.path : null, false);
+    sync.opened();
   } catch (err) {
     root = null;
     $('welcome').hidden = false;
@@ -203,6 +208,15 @@ let refreshTimer = 0;
 listen<string[]>('folder-changed', () => {
   clearTimeout(refreshTimer);
   refreshTimer = window.setTimeout(refresh, 250);
+  sync.changed();
+});
+
+const sync = createSync({
+  root: () => root,
+  notePaths: () => [...notes.keys()],
+  flushSave,
+  reload: refresh,
+  openNote: (p) => openNote(p),
 });
 
 async function moveNote(from: string, folder: string) {
@@ -405,6 +419,7 @@ window.addEventListener('keydown', (e) => {
   else if (mod && k === 'n') { e.preventDefault(); if (root) openNote(null); }
   else if (mod && k === 'e') { e.preventDefault(); setRaw(!raw); }
   else if (mod && k === 'o') { e.preventDefault(); pickFolder(); }
+  else if (mod && k === 's') { e.preventDefault(); if (sync.isRepo()) sync.syncNow(); else flushSave(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); }
 }, true);
 

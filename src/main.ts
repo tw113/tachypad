@@ -8,6 +8,9 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxHighlighting } from '@codemirror/language';
 import { livePreview } from './livepreview';
+import { formatBar } from './formatbar';
+import { smartPaste } from './smartpaste';
+import { ZoomKind, createZoom, pct } from './zoom';
 import { markdownHighlighter, markdownSyntaxTags } from './syntax';
 import { createSearch, searchHighlight } from './search';
 import { createSync } from './sync';
@@ -126,9 +129,11 @@ function extensions(): Extension[] {
     EditorView.lineWrapping,
     markdown({ base: markdownLanguage, extensions: markdownSyntaxTags }),
     syntaxHighlighting(markdownHighlighter),
+    formatBar(),
     keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     placeholder('Start writing…'),
     liveMode.of(raw ? [] : live),
+    smartPaste({ fetchHead: (url) => invoke<string>('fetch_page_head', { url }) }),
     imageInput,
     searchHighlight,
     EditorView.updateListener.of((u) => { if (u.docChanged && !applyingExternal) onEdit(u.state.doc.toString()); }),
@@ -408,6 +413,11 @@ titleEl.addEventListener('keydown', (e) => {
 });
 titleEl.addEventListener('blur', () => { commitTitle(); });
 window.addEventListener('resize', fitTitle);
+
+// ---------- Zoom: text (the note) and interface (the whole window) ----------
+
+const zoom = createZoom({ get: store.get, set: store.set, onTextChange: () => { fitTitle(); view.requestMeasure(); } });
+document.querySelector('.doc')?.addEventListener('wheel', (e) => zoom.onWheel(e as WheelEvent), { passive: false });
 
 // ---------- Note actions (right-click menu and the open note's icon bar) ----------
 
@@ -784,6 +794,7 @@ document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b
 }));
 
 window.addEventListener('keydown', (e) => {
+  if (zoom.onKey(e)) return;
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   if (mod && k === 'p') { e.preventDefault(); openSwitcher(); }
@@ -799,7 +810,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('blur', flushSave);
 
-// ---------- Settings menu (the gear in the sidebar corner): color theme for now ----------
+// ---------- Settings menu (the gear in the sidebar corner): zoom and color theme ----------
 
 function setTheme(t: Theme) {
   theme = t;
@@ -832,6 +843,33 @@ function removeTheme(t: Theme) {
   saveCustomThemes();
   if (theme === t) setTheme(builtInThemes.find((b) => b.type === t.type) ?? builtInThemes[0]);
 }
+/** "Text  −  110%  +": steps the zoom without closing the menu; the percentage resets it. */
+function zoomRow(kind: ZoomKind, label: string, keys: string) {
+  const row = document.createElement('div');
+  row.className = 'menu-zoom';
+  row.title = keys;
+  const out = document.createElement('output');
+  const mk = (text: string, aria: string, run: () => void) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.setAttribute('aria-label', aria);
+    b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+    return b;
+  };
+  const show = () => { out.textContent = pct(zoom.get(kind)); };
+  out.title = 'Reset to 100%';
+  out.addEventListener('click', (e) => { e.stopPropagation(); zoom.reset(kind); });
+  row.append(
+    Object.assign(document.createElement('span'), { className: 'label', textContent: label }),
+    mk('−', `Smaller ${label.toLowerCase()}`, () => zoom.step(kind, -1)),
+    out,
+    mk('+', `Larger ${label.toLowerCase()}`, () => zoom.step(kind, 1)),
+  );
+  show();
+  const off = zoom.onChange(show);
+  new MutationObserver((_, mo) => { if (!row.isConnected) { off(); mo.disconnect(); } }).observe(document.body, { childList: true });
+  return row;
+}
 function menuItem(label: string, onClick: () => void, checked?: boolean) {
   const b = document.createElement('button');
   b.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemradio');
@@ -850,7 +888,10 @@ $('settings-btn').addEventListener('click', (e) => {
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.setAttribute('role', 'menu');
-  menu.innerHTML = '<div class="menu-head">Color theme</div>';
+  menu.innerHTML = '<div class="menu-head">Zoom</div>';
+  menu.append(zoomRow('text', 'Text', 'Ctrl + / Ctrl − / Ctrl 0'), zoomRow('ui', 'Interface', 'Ctrl Shift + / Ctrl Shift − / Ctrl Shift 0'));
+  menu.append(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
+  menu.append(Object.assign(document.createElement('div'), { className: 'menu-head', textContent: 'Color theme' }));
   for (const t of themes) {
     const b = menuItem(t.name, () => setTheme(t), t === theme);
     if (customThemes.includes(t)) {

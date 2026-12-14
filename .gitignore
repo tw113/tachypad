@@ -4,7 +4,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/schemas/
 
-# The built app (rebuild with `pnpm tauri build --no-bundle`)
+# The built app (rebuild and copy here with `pnpm app`)
 *.exe
 
 # Local tool settings

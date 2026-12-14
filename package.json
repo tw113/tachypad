@@ -7,7 +7,8 @@
                     "dev":  "vite",
                     "build":  "tsc --noEmit \u0026\u0026 vite build",
                     "tauri":  "tauri",
-                    "typecheck":  "tsc --noEmit"
+                    "typecheck":  "tsc --noEmit",
+                    "app":  "tauri build --no-bundle && node -e \"require('fs').copyFileSync('src-tauri/target/release/tachdown.exe', 'Tachdown.exe'); console.log('Copied to Tachdown.exe')\""
                 },
     "dependencies":  {
                          "@codemirror/commands":  "^6.8.0",

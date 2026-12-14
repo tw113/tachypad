@@ -4,6 +4,7 @@
 
 mod desktop;
 mod git;
+mod web;
 
 use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
@@ -292,7 +293,7 @@ pub fn run() {
         .setup(|app| Ok(desktop::setup(app)?))
         .invoke_handler(tauri::generate_handler![
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
-            read_theme_file, save_image,
+            read_theme_file, save_image, web::fetch_page_head,
             git::git_status, git::git_sync,
             desktop::hotkey_error, desktop::quit_app
         ])

@@ -1,4 +1,5 @@
 :root {
+  --tz: 1; /* text zoom, set from the settings menu and Ctrl +/- */
   /* Colors are set from the active theme by themes.ts; these are the Light defaults. */
   --bg: #fff; --ink: #1F2328; --muted: #57606A; --faint: #8C959F; --line: #E3E6EA; --soft: #F6F7F9;
   --hover: #ECEEF2; --accent: #2563EB; --accent-soft: #DCE6FB; --focus: #2563EB;
@@ -80,33 +81,34 @@ body.resizing { cursor: col-resize; user-select: none; }
 .editor-wrap { flex: 1; min-width: 0; position: relative; display: flex; }
 .editor { flex: 1; min-width: 0; display: flex; }
 .editor .cm-editor { flex: 1; height: 100%; outline: none; }
-.editor .cm-scroller { font: 15px/1.65 var(--sans); }
-.editor .cm-content { max-width: 760px; margin: 0 auto; padding: 6px 48px 120px; caret-color: var(--cursor); }
+.editor .cm-scroller { font: calc(15px * var(--tz))/1.65 var(--sans); }
+.editor .cm-content { max-width: calc(760px * var(--tz)); margin: 0 auto; padding: 6px 48px 120px; caret-color: var(--cursor); }
 .editor .cm-line { padding: 0; }
 .editor .cm-cursor { border-left: 2px solid var(--cursor); }
 .editor .cm-selectionBackground, .editor .cm-focused .cm-selectionBackground { background: var(--sel) !important; }
 .editor .cm-placeholder { color: var(--faint); }
 
 /* Markdown view */
-.editor .cm-editor:not(.cm-live) .cm-scroller { font: 13.5px/1.7 var(--mono); }
+.editor .cm-editor:not(.cm-live) .cm-scroller { font: calc(13.5px * var(--tz))/1.7 var(--mono); }
 
 /* Live preview */
 .cm-live .cm-h { font-weight: 700; color: var(--ink); }
-.cm-live .cm-h1 { font-size: 30px; line-height: 1.3; padding-top: 6px !important; padding-bottom: 6px !important; }
-.cm-live .cm-h2 { font-size: 22px; line-height: 1.35; padding-top: 14px !important; padding-bottom: 2px !important; font-weight: 650; }
-.cm-live .cm-h3 { font-size: 18px; line-height: 1.4; padding-top: 10px !important; font-weight: 650; }
+.cm-live .cm-h1 { font-size: 2em; line-height: 1.3; padding-top: 6px !important; padding-bottom: 6px !important; }
+.cm-live .cm-h2 { font-size: 1.4667em; line-height: 1.35; padding-top: 14px !important; padding-bottom: 2px !important; font-weight: 650; }
+.cm-live .cm-h3 { font-size: 1.2em; line-height: 1.4; padding-top: 10px !important; font-weight: 650; }
 .cm-live .cm-md-mark { color: var(--faint); font-weight: 400; }
 .cm-live .cm-em { font-style: italic; }
 .cm-live .cm-strong { font-weight: 700; }
+.cm-live .cm-underline { text-decoration: underline; text-underline-offset: 3px; }
 .cm-live .cm-strike { text-decoration: line-through; color: var(--muted); }
-.cm-live .cm-inline-code { font: 13px var(--mono); background: var(--code-bg); border-radius: 4px; padding: 1px 4px; }
+.cm-live .cm-inline-code { font: .8667em var(--mono); background: var(--code-bg); border-radius: 4px; padding: 1px 4px; }
 .cm-live .cm-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .cm-live .cm-bullet { display: inline-block; width: 1.1em; color: var(--muted); }
 .cm-live .cm-ordered { color: var(--muted); }
-.cm-live .cm-task { width: 15px; height: 15px; margin: 0 8px 0 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
+.cm-live .cm-task { width: 1em; height: 1em; margin: 0 8px 0 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
 .cm-live .cm-done { color: var(--muted); text-decoration: line-through; }
 .cm-live .cm-quote { color: var(--muted); border-left: 3px solid var(--quote); padding-left: 14px !important; }
-.cm-live .cm-codeblock { font: 13px/1.6 var(--mono); background: var(--code-bg); padding: 0 16px !important; }
+.cm-live .cm-codeblock { font: .8667em/1.6 var(--mono); background: var(--code-bg); padding: 0 16px !important; }
 .cm-live .cm-codeblock-first { border-radius: 8px 8px 0 0; padding-top: 8px !important; }
 .cm-live .cm-codeblock-last { border-radius: 0 0 8px 8px; padding-bottom: 8px !important; }
 .cm-live .cm-hr { border-bottom: 1px solid var(--line); }
@@ -233,12 +235,12 @@ button.stat:not(.warn):hover { color: var(--ink); }
 /* Title: the note's # heading and file name, in its own field above the body */
 .doc { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .doc .editor { flex: 1; min-height: 0; }
-.title-wrap { position: relative; width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 48px 0; }
-.title { display: block; width: 100%; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent; color: var(--ink); font: 700 30px/1.3 var(--sans); }
+.title-wrap { position: relative; width: 100%; max-width: calc(760px * var(--tz)); margin: 0 auto; padding: 28px 48px 0; }
+.title { display: block; width: 100%; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent; color: var(--ink); font: 700 calc(30px * var(--tz))/1.3 var(--sans); }
 .title::placeholder { color: var(--faint); }
 .title:disabled { visibility: hidden; }
-.raw .title { font: 700 18px/1.5 var(--mono); }
-.raw .title-wrap::before { content: '#'; position: absolute; left: 32px; top: 28px; font: 700 18px/1.5 var(--mono); color: var(--faint); }
+.raw .title { font: 700 calc(18px * var(--tz))/1.5 var(--mono); }
+.raw .title-wrap::before { content: '#'; position: absolute; left: 32px; top: 28px; font: 700 calc(18px * var(--tz))/1.5 var(--mono); color: var(--faint); }
 .title-msg { min-height: 16px; padding-top: 2px; font-size: 12px; color: #D13438; }
 
 /* Images in a note: shown at their own size, never wider than the text column. */
@@ -248,6 +250,8 @@ button.stat:not(.warn):hover { color: var(--ink); }
 
 /* Search: replaces the note list in the sidebar while it is open */
 .search-btn { color: var(--muted); }
+.new-btn { color: var(--accent); }
+button.new-btn:not(.warn):hover { color: var(--accent); }
 .side.searching .search-btn { color: var(--accent); background: var(--accent-soft); }
 .search { display: none; flex: 1; min-height: 0; flex-direction: column; }
 .side.searching .search { display: flex; }
@@ -274,3 +278,17 @@ button.stat:not(.warn):hover { color: var(--ink); }
 .sr-line[aria-current="true"] { background: var(--accent-soft); }
 mark.sr-hit, .editor .cm-find { background: var(--find); color: inherit; border-radius: 2px; }
 .editor .cm-find-cur { background: var(--find-cur); }
+
+/* Format bar: floats above a text selection */
+/* .cm-editor .cm-tooltip.cm-formatbar outranks CodeMirror's own light-gray tooltip background. */
+.cm-editor .cm-tooltip.cm-formatbar { display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--widget-bg); box-shadow: 0 4px 14px var(--shadow); font: 13px var(--sans); user-select: none; }
+.cm-formatbar button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.cm-formatbar button:hover { background: var(--hover); }
+.cm-formatbar-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+
+/* Zoom steppers in the settings menu */
+.menu-zoom { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 4px 0 10px; font-size: 13px; }
+.menu-zoom .label { flex: 1; padding-left: 22px; }
+.menu .menu-zoom button { width: 26px; height: 26px; padding: 0; justify-content: center; font-size: 15px; }
+.menu-zoom output { min-width: 42px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; }
+.zoom-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; padding: 6px 14px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 500; pointer-events: none; box-shadow: 0 4px 14px var(--shadow); }

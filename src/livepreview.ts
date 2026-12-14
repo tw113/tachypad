@@ -132,6 +132,17 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
             out.push(lineClass('cm-codeblock-last').range(doc.lineAt(ref.to).from));
             return;
           }
+          case 'HTMLTag': {
+            // <u>text</u> (the format bar's underline): underline it and hide the tags.
+            if (doc.sliceString(ref.from, ref.to).toLowerCase() !== '<u>') return;
+            let close = node.nextSibling;
+            while (close && !(close.name === 'HTMLTag' && doc.sliceString(close.from, close.to).toLowerCase() === '</u>')) close = close.nextSibling;
+            if (!close) return;
+            if (close.from > ref.to) out.push(Decoration.mark({ class: 'cm-underline' }).range(ref.to, close.from));
+            if (on) { out.push(faint.range(ref.from, ref.to)); out.push(faint.range(close.from, close.to)); }
+            else { hideMark(ref.from, ref.to); hideMark(close.from, close.to); }
+            return;
+          }
           case 'CodeInfo': out.push(faint.range(ref.from, ref.to)); return;
           case 'Blockquote': eachLine(ref.from, ref.to, 'cm-quote'); return;
           case 'QuoteMark': on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to, true); return;

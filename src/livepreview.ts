@@ -13,6 +13,8 @@ export interface LiveOptions {
   openLink: (href: string) => void;
   /** Tags used anywhere in the folder, for suggestions. */
   allTags: () => string[];
+  /** URL the window can load for an image link in the open note, or null if it can't be shown. */
+  imageSrc: (href: string) => string | null;
 }
 
 const hide = Decoration.replace({});
@@ -43,6 +45,24 @@ class CheckboxWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+class ImageWidget extends WidgetType {
+  constructor(readonly src: string, readonly alt: string) { super(); }
+  eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
+  toDOM() {
+    const wrap = document.createElement('span');
+    wrap.className = 'cm-image';
+    const img = document.createElement('img');
+    img.src = this.src;
+    img.alt = this.alt;
+    img.draggable = false;
+    img.addEventListener('error', () => { wrap.classList.add('cm-image-missing'); wrap.textContent = 'Image not found: ' + (this.alt || this.src); });
+    wrap.append(img);
+    return wrap;
+  }
+  // Clicks go to the editor, which puts the cursor on the image's line and shows its Markdown.
+  ignoreEvent() { return false; }
+}
+
 function activeLines(state: EditorState): Set<number> {
   const lines = new Set<number>();
   for (const r of state.selection.ranges) {
@@ -58,7 +78,7 @@ function children(node: SyntaxNode): SyntaxNode[] {
   return out;
 }
 
-function buildDecorations(view: EditorView): DecorationSet {
+function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): DecorationSet {
   const { state } = view;
   const doc = state.doc;
   const active = activeLines(state);
@@ -131,6 +151,19 @@ function buildDecorations(view: EditorView): DecorationSet {
             else { hideMark(ref.from, labelFrom); hideMark(labelTo, ref.to); }
             return false;
           }
+          case 'Image': {
+            const kids = children(node);
+            const marks = kids.filter((k) => k.name === 'LinkMark');
+            const url = kids.find((k) => k.name === 'URL');
+            const src = url ? imageSrc(doc.sliceString(url.from, url.to)) : null;
+            if (!src || marks.length < 2) return false;
+            const alt = doc.sliceString(marks[0].to, marks[1].from);
+            const widget = new ImageWidget(src, alt);
+            // Away from the cursor the image replaces its Markdown; on the cursor's line both show.
+            if (on) { for (const m of marks) out.push(faint.range(m.from, m.to)); out.push(faint.range(url!.from, url!.to)); out.push(Decoration.widget({ widget, side: 1 }).range(ref.to)); }
+            else out.push(Decoration.replace({ widget }).range(ref.from, ref.to));
+            return false;
+          }
           case 'ListMark': {
             const item = node.parent;
             const isBullet = item?.parent?.name === 'BulletList';
@@ -157,13 +190,13 @@ function buildDecorations(view: EditorView): DecorationSet {
   return Decoration.set(out, true);
 }
 
-const livePlugin = ViewPlugin.fromClass(
+const livePlugin = (imageSrc: LiveOptions['imageSrc']) => ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
-    constructor(view: EditorView) { this.decorations = buildDecorations(view); }
+    constructor(view: EditorView) { this.decorations = buildDecorations(view, imageSrc); }
     update(u: ViewUpdate) {
       if (u.docChanged || u.selectionSet || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
-        this.decorations = buildDecorations(u.view);
+        this.decorations = buildDecorations(u.view, imageSrc);
       }
     }
   },
@@ -279,5 +312,5 @@ function linkClicks(open: (href: string) => void): Extension {
 }
 
 export function livePreview(opts: LiveOptions): Extension {
-  return [livePlugin, tagBar(opts.allTags), linkClicks(opts.openLink), EditorView.editorAttributes.of({ class: 'cm-live' })];
+  return [livePlugin(opts.imageSrc), tagBar(opts.allTags), linkClicks(opts.openLink), EditorView.editorAttributes.of({ class: 'cm-live' })];
 }

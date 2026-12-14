@@ -223,3 +223,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .raw .title { font: 700 18px/1.5 var(--mono); }
 .raw .title-wrap::before { content: '#'; position: absolute; left: 32px; top: 28px; font: 700 18px/1.5 var(--mono); color: var(--faint); }
 .title-msg { min-height: 16px; padding-top: 2px; font-size: 12px; color: #D13438; }
+
+/* Images in a note: shown at their own size, never wider than the text column. */
+.cm-image { display: block; margin: 6px 0; }
+.cm-image img { display: block; max-width: 100%; max-height: 70vh; border-radius: 6px; border: 1px solid var(--line); cursor: text; }
+.cm-image-missing { padding: 8px 10px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font-size: 12.5px; }

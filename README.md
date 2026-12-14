@@ -4,6 +4,7 @@ A small, fast Markdown notes app for Windows. Point it at any folder and it list
 
 - **Live preview while you type.** `### ` + space becomes a heading, `- [ ]` a checkbox, links are clickable. Ctrl+E switches to the plain Markdown view.
 - **The title is the file name.** Every note opens with its title in a field at the top, saved as the `# Title` line; leaving the field renames the file to match. F2 jumps to it.
+- **Paste or drop images.** Ctrl+V a screenshot, or drag an image file into a note: it is saved in the `attachments` folder and linked as plain Markdown (`![](attachments/…)`), so it shows on GitHub too. Images display in the note; click one to see its link.
 - **Tags are plain text**: the last line of a note, like `#idea #todo`, shown as chips you can add and remove.
 - **Group notes** by folder, date or tag; drag a note onto a folder to move the file (links to it are rewritten).
 - **Ctrl+P** jumps to any note by name or text. Ctrl+N new note, Alt+Left back.

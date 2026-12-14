@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -13,8 +13,8 @@ import { createSync } from './sync';
 import { ActionId, NOTE_ACTIONS, confirmDelete, noteLink } from './noteactions';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
 import {
-  BAD_TITLE_CHARS, Note, GroupBy, badTitle, baseName, dirOf, groupNotes, joinNote, resolveLink,
-  rewriteLinksAfterMove, splitNote, stemOf, tagsOf, titleOf, uniquePath, whenLabel,
+  BAD_TITLE_CHARS, Note, GroupBy, badTitle, baseName, dirOf, groupNotes, imagePath, imageStem, joinNote, relPath,
+  resolveLink, rewriteLinksAfterMove, splitNote, stemOf, tagsOf, titleOf, uniquePath, whenLabel,
 } from './notes';
 
 // ---------- State (the folder on disk is the source of truth) ----------
@@ -58,6 +58,64 @@ const live = livePreview({
     if (target) openNote(target);
   },
   allTags: () => Array.from(new Set([...notes.values()].flatMap((n) => tagsOf(n.content)))).sort(),
+  imageSrc: (href) => {
+    if (/^(https:|data:image\/)/i.test(href)) return href;
+    const rel = root ? imagePath(sel ?? '', href) : null;
+    return rel ? convertFileSrc(root + '\\' + rel.replace(/\//g, '\\')) : null;
+  },
+});
+
+// ---------- Images: pasted or dropped into a note, saved next to the notes ----------
+
+const IMAGE_EXT: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
+  'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/avif': 'avif',
+};
+const imageFiles = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => IMAGE_EXT[f.type]);
+
+/** Saves each image to the attachments folder and puts a link to it on its own line at `pos`. */
+async function insertImages(files: File[], pos: number, named: boolean) {
+  if (!root || !files.length) return;
+  const note = sel;
+  const links: string[] = [];
+  for (const f of files) {
+    // A dropped file keeps its name; a pasted screenshot is named by the time.
+    const own = named ? f.name.replace(/\.[^.]*$/, '').replace(BAD_TITLE_CHARS, '').trim().replace(/\s+/g, '-') : '';
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const rel = await invoke<string>('save_image', bytes, {
+        headers: { 'x-root': encodeURIComponent(root), 'x-name': encodeURIComponent(own || imageStem()), 'x-ext': IMAGE_EXT[f.type] },
+      });
+      links.push(`![](${encodeURI(relPath(dirOf(note ?? ''), rel))})`);
+    } catch (err) { setSaved('error', String(err)); }
+  }
+  if (!links.length) return;
+  if (sel !== note) { toast(links.length === 1 ? 'Image saved to the attachments folder' : 'Images saved to the attachments folder'); return; }
+  const doc = view.state.doc;
+  pos = Math.min(pos, doc.length);
+  const line = doc.lineAt(pos);
+  const insert = (pos > line.from ? '\n' : '') + links.join('\n') + (pos < line.to ? '\n' : '');
+  view.dispatch({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length }, scrollIntoView: true });
+  view.focus();
+}
+
+const imageInput = EditorView.domEventHandlers({
+  paste(e, v) {
+    // Text wins: Excel and Word put a picture on the clipboard next to the text.
+    if (e.clipboardData?.getData('text/plain')) return false;
+    const files = imageFiles(e.clipboardData?.files);
+    if (!files.length) return false;
+    e.preventDefault();
+    insertImages(files, v.state.selection.main.head, false);
+    return true;
+  },
+  drop(e, v) {
+    const files = imageFiles(e.dataTransfer?.files);
+    if (!files.length) return false;
+    e.preventDefault();
+    insertImages(files, v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, true);
+    return true;
+  },
 });
 
 function extensions(): Extension[] {
@@ -70,6 +128,7 @@ function extensions(): Extension[] {
     keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     placeholder('Start writing…'),
     liveMode.of(raw ? [] : live),
+    imageInput,
     EditorView.updateListener.of((u) => { if (u.docChanged && !applyingExternal) onEdit(u.state.doc.toString()); }),
   ];
 }

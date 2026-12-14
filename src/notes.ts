@@ -138,6 +138,23 @@ export function resolveLink(fromPath: string, href: string, exists: (p: string) 
 }
 
 const LINK = /\]\(([^)\s]+\.md)(#[^)]*)?\)/gi;
+const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+
+/** Where pasted images are saved: one folder at the top of the notes folder. */
+export const ATTACHMENTS = 'attachments';
+
+/** File path of an image link in a note, or null for a web address. */
+export function imagePath(notePath: string, href: string): string | null {
+  if (/^[a-z]+:/i.test(href) || href.startsWith('#')) return null;
+  try { return normalize((href.startsWith('/') ? '' : dirOf(notePath) ? dirOf(notePath) + '/' : '') + decodeURI(href)); }
+  catch { return null; }
+}
+
+/** Name for a pasted image, from the time: image-20261214-093012. */
+export function imageStem(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `image-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
 
 /**
  * After `from` moved to `to`: new text for every note whose links need changing,
@@ -161,7 +178,16 @@ export function rewriteLinksAfterMove(notes: Note[], from: string, to: string): 
       touched = true;
       return `](${encodeURI(nextHref)}${hash ?? ''})`;
     });
-    if (touched) changed.set(n.path, text);
+    // The moved note's own images: a relative path to a file keeps pointing at the same file.
+    const final = n.path !== to || dirOf(from) === dirOf(to) ? text : text.replace(IMAGE, (whole, alt: string, href: string) => {
+      if (/^[a-z]+:/i.test(href) || href.startsWith('/') || href.startsWith('#')) return whole;
+      let target: string | null;
+      try { target = normalize((dirOf(from) ? dirOf(from) + '/' : '') + decodeURI(href)); } catch { return whole; }
+      if (!target) return whole;
+      touched = true;
+      return `![${alt}](${encodeURI(relPath(newDir, target))})`;
+    });
+    if (touched) changed.set(n.path, final);
   }
   return changed;
 }

@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Serialize)]
 struct Note {
@@ -44,6 +44,10 @@ fn to_rel(root: &Path, path: &Path) -> Option<String> {
     Some(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
 }
 
+/// Pasted images go in this folder at the top of the notes folder. It holds no notes,
+/// so the sidebar leaves it out.
+const ATTACHMENTS: &str = "attachments";
+
 /// Folders the scan skips: hidden ones (.git, .obsidian, …) and dependency folders.
 fn skip_dir(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
@@ -56,7 +60,7 @@ fn scan(root: &Path, dir: &Path, out: &mut Folder) {
         let name = entry.file_name().to_string_lossy().to_string();
         let Ok(kind) = entry.file_type() else { continue };
         if kind.is_dir() {
-            if skip_dir(&name) {
+            if skip_dir(&name) || (dir == root && name.eq_ignore_ascii_case(ATTACHMENTS)) {
                 continue;
             }
             if let Some(rel) = to_rel(root, &path) {
@@ -155,6 +159,77 @@ fn reveal_note(root: String, path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Reverses the percent-encoding the window applies to header values (encodeURIComponent).
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Saves a pasted or dropped image into the attachments folder under a name that is
+/// not taken yet, and returns its path. The image bytes are the raw request body; the
+/// folder and the wanted name come as headers, so nothing is base64-encoded on the way.
+#[tauri::command]
+fn save_image(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    // Raw bytes over the IPC protocol; when WebView2 falls back to postMessage they
+    // arrive as a JSON array of numbers instead.
+    let json_bytes;
+    let bytes: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b,
+        tauri::ipc::InvokeBody::Json(v) => {
+            json_bytes = serde_json::from_value::<Vec<u8>>(v.clone()).map_err(|_| "expected image bytes".to_string())?;
+            &json_bytes
+        }
+    };
+    let header = |k: &str| {
+        request
+            .headers()
+            .get(k)
+            .and_then(|v| v.to_str().ok())
+            .map(percent_decode)
+            .ok_or_else(|| format!("missing {k}"))
+    };
+    let root = header("x-root")?;
+    let stem = header("x-name")?;
+    let ext = header("x-ext")?.to_lowercase();
+    if !["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].contains(&ext.as_str()) {
+        return Err(format!("not an image type: {ext}"));
+    }
+    if bytes.len() > 50 * 1024 * 1024 {
+        return Err("Image is larger than 50 MB".into());
+    }
+    let dir = resolve(&root, ATTACHMENTS)?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for n in 1..10_000 {
+        let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem}-{n}.{ext}") };
+        let rel = format!("{ATTACHMENTS}/{name}");
+        let target = resolve(&root, &rel)?;
+        // create_new fails if the file exists, so two pastes never share a name.
+        match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            Ok(mut f) => {
+                use std::io::Write;
+                f.write_all(bytes).map_err(|e| e.to_string())?;
+                return Ok(rel);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("no free file name for the image".into())
+}
+
 /// Reads a VS Code theme file the user picked (or one it includes). Only .json, at most 2 MB.
 #[tauri::command]
 fn read_theme_file(path: String) -> Result<String, String> {
@@ -179,6 +254,8 @@ fn create_folder(root: String, path: String) -> Result<(), String> {
 #[tauri::command]
 fn watch_folder(app: AppHandle, state: State<WatchState>, root: String) -> Result<(), String> {
     let root_path = PathBuf::from(&root);
+    // Lets the window show images from this folder through the asset protocol.
+    app.asset_protocol_scope().allow_directory(&root_path, true).map_err(|e| e.to_string())?;
     let emit_root = root_path.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         let Ok(event) = res else { return };
@@ -209,7 +286,7 @@ pub fn run() {
         .manage(git::SyncLock::default())
         .invoke_handler(tauri::generate_handler![
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
-            read_theme_file,
+            read_theme_file, save_image,
             git::git_status, git::git_sync
         ])
         .run(tauri::generate_context!())

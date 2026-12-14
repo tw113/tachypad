@@ -6,6 +6,8 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 
 - [ ] **Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.
 
+- [ ] Zoom -/+ UI and text
+
 - [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
 
 - [ ] **Remember the window's size and position** between launches.

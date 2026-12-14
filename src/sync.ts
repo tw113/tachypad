@@ -31,6 +31,7 @@ const isConflictCopy = (p: string) => / \(conflict \d{4}-\d{2}-\d{2}( \d+)?\)\.m
 export function createSync(host: SyncHost) {
   const btn = document.getElementById('sync') as HTMLButtonElement;
   const countEl = document.getElementById('sync-count')!;
+  const repoEl = document.getElementById('sync-repo')!;
   let status: GitStatus | null = null;
   let syncing = false;
   let error: string | null = null;
@@ -64,11 +65,15 @@ export function createSync(host: SyncHost) {
     else if (status.ahead) { kind = 'pend'; count = status.ahead; tip = `${status.ahead} commit${status.ahead === 1 ? '' : 's'} to push`; }
     else if (status.behind) { kind = 'pend'; count = status.behind; tip = `${status.behind} change${status.behind === 1 ? '' : 's'} to pull`; }
     else { tip = 'Synced' + (lastSync ? ` ${ago(lastSync)}` : ''); }
-    // The count sits inside the arrows, where the check goes when synced; the tooltip has the exact number.
-    const shown = count && !syncing ? String(Math.min(count, 99)) : '';
+    // Waiting changes: a hollow ring with the count; the tooltip has the exact number.
+    const shown = count && !syncing && kind === 'pend' ? String(Math.min(count, 99)) : '';
     countEl.textContent = shown;
-    countEl.setAttribute('class', 'g-num' + (shown.length > 1 ? ' two' : ''));
+    const size = shown.length > 1 ? 10 : 12;
+    countEl.setAttribute('font-size', String(size));
+    countEl.setAttribute('y', (12 + size * 0.355).toFixed(2)); // centers the digits' own height
+    countEl.setAttribute('letter-spacing', shown.length > 1 ? '-0.3' : '0');
     btn.className = 'stat sync-btn ' + kind + (shown ? ' counted' : '');
+    repoEl.textContent = status.repoName.split('/').pop() || 'Repository';
     btn.dataset.tip = `${tip}\n${where()}`;
     btn.setAttribute('aria-label', `Sync: ${tip}`);
   }
@@ -156,8 +161,8 @@ export function createSync(host: SyncHost) {
     }
     document.body.append(menu);
     const r = btn.getBoundingClientRect();
-    menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
-    menu.style.top = `${r.bottom + 6}px`;
+    menu.style.left = `${r.left}px`;
+    menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
     (menu.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
   }
 

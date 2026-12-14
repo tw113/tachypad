@@ -127,30 +127,35 @@ body.resizing { cursor: col-resize; user-select: none; }
 .primary:hover { background: var(--btn-hover); }
 
 /* Title-bar status: save, sync and theme as icons; color carries the state */
-.stats { display: flex; align-items: center; gap: 2px; }
+.stats { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .stat { position: relative; width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--faint); transition: color .2s, background-color .12s; }
-button.stat:hover, button.stat[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+button.stat:hover, button.stat[aria-expanded="true"] { background: var(--hover); }
+button.stat:not(.warn):hover { color: var(--ink); }
 .stat svg { display: block; overflow: visible; }
 .stat svg * { transition: opacity .2s; }
-.saved:not(.pending):not(.error) { color: var(--ok); }
-.saved .g-busy, .saved .g-err { opacity: 0; }
-.saved.pending .g-ok, .saved.error .g-ok { opacity: 0; }
-.saved.pending { color: var(--warn); }
-.saved.pending .g-busy { opacity: 1; transform-box: fill-box; transform-origin: center; animation: tachdown-spin .9s linear infinite; }
+/* Shape carries the state, all in one gray: solid when it has landed (saved, synced),
+   outline while it is still going (saving, syncing, changes waiting). Red only when it failed. */
+.saved, .sync-btn, .settings-btn { color: var(--muted); }
+.saved > svg > :not(defs), .sync-btn > svg > :not(defs) { opacity: 0; }
+.saved:not(.pending):not(.error) .g-ok { opacity: 1; }
+.saved.pending .g-busy { opacity: 1; transform-box: view-box; transform-origin: 50% 50%; animation: tachdown-spin .9s linear infinite; }
 .saved.error { color: var(--err); }
 .saved.error .g-err { opacity: 1; }
-.sync-btn { color: var(--ok); }
-.sync-btn .g-ok { transition: opacity .2s; }
-.sync-btn:is(.pend, .warn, .busy) .g-ok, .sync-btn.counted .g-ok { opacity: 0; }
-.g-num { font: 700 9px var(--sans); font-variant-numeric: tabular-nums; }
-.g-num.two { font-size: 7.5px; }
-.sync-btn.pend { color: var(--warn); }
+.sync-btn:not(.busy):not(.counted):not(.warn) .g-ok { opacity: 1; }
+.sync-btn.busy .g-arrows { opacity: 1; transform-box: view-box; transform-origin: 50% 50%; animation: tachdown-spin 1.1s linear infinite reverse; }
+.sync-btn.counted .g-count { opacity: 1; }
 .sync-btn.warn { color: var(--err); }
-.sync-btn.busy { color: var(--accent); }
-/* The arrows point counterclockwise, so they turn that way. */
-.sync-btn.busy svg { animation: tachdown-spin 1.1s linear infinite reverse; }
-.side-foot { flex-shrink: 0; display: flex; padding: 4px 8px 8px; }
-.theme-btn { color: var(--faint); }
+.sync-btn.warn .g-fail { opacity: 1; }
+/* Sidebar corner: save and sync status on the left, settings on the right */
+.side-foot { flex-shrink: 0; display: flex; align-items: center; gap: 2px; min-width: 0; padding: 4px 8px 8px; overflow: hidden; }
+.side-foot .stats { min-width: 0; }
+.side-foot .settings-btn { margin-left: auto; }
+.sync-btn { width: auto; min-width: 0; flex-shrink: 1; gap: 7px; padding: 0 8px 0 6px; }
+.sync-btn > svg { flex-shrink: 0; }
+.sync-btn .repo { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
+.sync-btn:hover .repo { color: var(--ink); }
+.sync-btn .repo svg { flex-shrink: 0; }
+.repo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes tachdown-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .stat svg, .stat svg * { animation: none !important; } }
 .tip { position: fixed; z-index: 40; max-width: 280px; padding: 6px 10px; border-radius: 7px; background: var(--ink); color: var(--bg); font-size: 12px; line-height: 1.45; white-space: pre-line; box-shadow: 0 6px 18px var(--shadow); pointer-events: none; }

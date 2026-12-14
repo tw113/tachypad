@@ -771,13 +771,12 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('blur', flushSave);
 
-// ---------- Theme menu ----------
+// ---------- Settings menu (the gear in the sidebar corner): color theme for now ----------
 
 function setTheme(t: Theme) {
   theme = t;
   store.set('theme', t.name);
   applyTheme(t);
-  $('theme-btn').dataset.tip = 'Theme: ' + t.name;
 }
 function closeMenu() { document.querySelector('.menu')?.remove(); }
 function saveCustomThemes() { store.set('customThemes', JSON.stringify(customThemes)); }
@@ -817,7 +816,7 @@ function menuItem(label: string, onClick: () => void, checked?: boolean) {
   b.addEventListener('click', () => { closeMenu(); onClick(); });
   return b;
 }
-$('theme-btn').addEventListener('click', (e) => {
+$('settings-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   if (document.querySelector('.menu')) return closeMenu();
   const menu = document.createElement('div');
@@ -840,14 +839,13 @@ $('theme-btn').addEventListener('click', (e) => {
   menu.append(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
   menu.append(menuItem('Add VS Code theme…', addVsCodeTheme));
   document.body.append(menu);
-  const r = $('theme-btn').getBoundingClientRect();
-  menu.style.left = `${r.left}px`;
+  const r = $('settings-btn').getBoundingClientRect();
+  menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`; // right edge lines up with the gear
   menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
   (menu.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
 });
 document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.menu')) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
-$('theme-btn').dataset.tip = 'Theme: ' + theme.name;
 
 // ---------- Sidebar resize ----------
 

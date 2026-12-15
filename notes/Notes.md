@@ -1,6 +1,6 @@
 # Notes
 
-Features lined up for Tachdown. No particular order. Tick one off when it ships.
+Features lined up for Tachypad. No particular order. Tick one off when it ships.
 
 ## Ideas
 
@@ -10,7 +10,7 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 - [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
 - [ ] **Remember the window's size and position** between launches.
 - [ ] **Tasks across the folder**: one view of every unchecked `- [ ]` in all notes; click to jump to it or tick it off there.
-- [ ] **Explorer integration**: "Open folder in Tachdown" on the right-click menu, and a preview of `.md` files in File Explorer's preview pane.
+- [ ] **Explorer integration**: "Open folder in Tachypad" on the right-click menu, and a preview of `.md` files in File Explorer's preview pane.
 - [ ] **Merge on outside edits**: when a note changes on disk while you are editing it, show a simple merge instead of keeping only one version.
 - [ ] **Ctrl+P shows the matching line** under each result.
 - [ ] **Escape hides the window** after Ctrl+Alt+J brings it up (Escape already closes menus, so this needs care).
@@ -35,4 +35,4 @@ Features lined up for Tachdown. No particular order. Tick one off when it ships.
 - [x] **Hide empty folders**: a Hide empty / Show empty button under the folder list, remembered between launches
 - [x] **Warm black-and-white themes** with readable contrast, the logo in the title bar, and a rounded app icon
 
-#tachdown #roadmap
+#tachypad #roadmap

@@ -1,5 +1,5 @@
 // Themes use VS Code's color-theme format ({ name, type, colors }), so any VS Code
-// theme's JSON can be added later. Tachdown reads the workbench color keys below and
+// theme's JSON can be added later. Tachypad reads the workbench color keys below and
 // falls back to the built-in Light or Dark theme for any key a theme leaves out.
 
 import { type TokenRule, markdownRules, syntaxCss } from './syntax';

@@ -24,6 +24,7 @@ import {
 // ---------- State (the folder on disk is the source of truth) ----------
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const inTauri = '__TAURI_INTERNALS__' in window;
 const store = {
   get: (k: string) => localStorage.getItem('tachdown.' + k),
   set: (k: string, v: string) => localStorage.setItem('tachdown.' + k, v),
@@ -966,6 +967,19 @@ function menuItem(label: string, onClick: () => void, checked?: boolean) {
   b.addEventListener('click', () => { closeMenu(); onClick(); });
   return b;
 }
+// "Start with Windows": a sign-in entry that starts Tachypad hidden in the tray. null outside the app.
+let startsWithWindows: boolean | null = null;
+if (inTauri) invoke<boolean>('plugin:autostart|is_enabled').then((v) => (startsWithWindows = v), () => {});
+async function setStartWithWindows(on: boolean) {
+  try {
+    await invoke(on ? 'plugin:autostart|enable' : 'plugin:autostart|disable');
+    startsWithWindows = on;
+    toast(on ? 'Tachypad will start in the tray when you sign in.' : 'Tachypad won’t start when you sign in.');
+  } catch (e) {
+    toast(`Could not change Start with Windows: ${e}`);
+  }
+}
+
 $('settings-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   if (document.querySelector('.menu')) return closeMenu();
@@ -991,6 +1005,13 @@ $('settings-btn').addEventListener('click', (e) => {
   }
   menu.append(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
   menu.append(menuItem('Add VS Code theme…', addVsCodeTheme));
+  if (startsWithWindows !== null) {
+    menu.append(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
+    const on = startsWithWindows;
+    const b = menuItem('Start with Windows', () => setStartWithWindows(!on), on);
+    b.title = 'Start Tachypad in the tray when you sign in to Windows';
+    menu.append(b);
+  }
   document.body.append(menu);
   const r = $('settings-btn').getBoundingClientRect();
   menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`; // right edge lines up with the gear
@@ -1054,9 +1075,27 @@ syncMaxButton();
 
 document.body.classList.toggle('raw', raw);
 renderTop();
-const last = store.get('root');
-if (last) loadFolder(last);
-else $('welcome').hidden = false;
+/** Opens a folder, or a .md file (in the open folder if it's inside it, else in its own folder). */
+async function openPath(path: string) {
+  const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+  if (!/\.md$/i.test(path)) {
+    if (!root || norm(root) !== norm(path)) await loadFolder(path);
+    return;
+  }
+  const inRoot = root && norm(path).startsWith(norm(root) + '\\');
+  const folder = inRoot ? root! : path.replace(/[\\/][^\\/]*$/, '');
+  if (!inRoot) await loadFolder(folder);
+  const rel = path.slice(folder.length + 1).replace(/\\/g, '/');
+  if (notes.has(rel)) openNote(rel);
+}
+listen<string>('open-path', (e) => openPath(e.payload));
+
+(inTauri ? invoke<string | null>('launch_path').catch(() => null) : Promise.resolve(null)).then((launch) => {
+  const last = store.get('root');
+  if (launch) openPath(launch);
+  else if (last) loadFolder(last);
+  else $('welcome').hidden = false;
+});
 
 // Lets the browser test page reach the editor; dropped from production builds.
-if (import.meta.env.DEV) (window as unknown as { tachdownView: EditorView }).tachdownView = view;
+if (import.meta.env.DEV) (window as unknown as { tachypadView: EditorView }).tachypadView = view;

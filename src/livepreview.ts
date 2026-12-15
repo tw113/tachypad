@@ -7,6 +7,7 @@ import { EditorState, Range, StateField, Extension } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { cleanTag, findTags, tagEdit } from './notes';
+import { tablePreview } from './tablepreview';
 
 export interface LiveOptions {
   /** Called with a link's target when a rendered link is clicked. */
@@ -253,7 +254,7 @@ class TagBarWidget extends WidgetType {
       input.placeholder = 'tag, then Enter';
       input.setAttribute('aria-label', 'New tag');
       const list = document.createElement('datalist');
-      list.id = 'tachdown-tags-' + Math.random().toString(36).slice(2);
+      list.id = 'tachypad-tags-' + Math.random().toString(36).slice(2);
       for (const t of this.allTags().filter((t) => !this.tags.includes(t))) {
         const o = document.createElement('option'); o.value = t; list.append(o);
       }
@@ -323,5 +324,5 @@ function linkClicks(open: (href: string) => void): Extension {
 }
 
 export function livePreview(opts: LiveOptions): Extension {
-  return [livePlugin(opts.imageSrc), tagBar(opts.allTags), linkClicks(opts.openLink), EditorView.editorAttributes.of({ class: 'cm-live' })];
+  return [livePlugin(opts.imageSrc), tablePreview, tagBar(opts.allTags), linkClicks(opts.openLink), EditorView.editorAttributes.of({ class: 'cm-live' })];
 }

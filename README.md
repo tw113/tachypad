@@ -1,4 +1,4 @@
-# Tachdown
+# Tachypad
 
 A small, fast Markdown notes app for Windows. Point it at any folder and it lists the `.md` notes inside; nothing else is added to the folder.
 
@@ -9,7 +9,7 @@ A small, fast Markdown notes app for Windows. Point it at any folder and it list
 - **Group notes** by folder, date or tag; drag a note onto a folder to move the file (links to it are rewritten).
 - **Ctrl+P** jumps to any note by name or text. Ctrl+N new note, Alt+Left back.
 - **Search** in the sidebar: **Ctrl+F** searches the open note and **Ctrl+Shift+F** every note. Each word has to appear in a note, "quotes" match a phrase, and you can turn on match case and whole word. Enter / Shift+Enter (or F3) step through matches; clicking one opens the note there.
-- **Lives in the tray**: closing the window keeps Tachdown running in the system tray. **Ctrl+Alt+J** from any app opens it on a new note (press it again to hide it). Quit from the tray icon's menu.
+- **Lives in the tray**: closing the window keeps Tachypad running in the system tray. **Ctrl+Alt+J** from any app opens it on a new note (press it again to hide it). Quit from the tray icon's menu.
 - **Git sync**: when the notes folder is in a git repo, a status-bar item shows whether it's synced. Ctrl+S (or Sync now) commits the notes folder, pulls and pushes using your installed git and its sign-in. Auto-sync can be turned on per folder. If a note changed on two machines, both versions are kept: the other machine's text stays in the note and yours is saved as `note (conflict YYYY-MM-DD).md`.
 - **Themes**: Light and Dark built in, and any VS Code color theme (`.json`) can be added from the theme menu, including its Markdown syntax colors.
 
@@ -24,7 +24,7 @@ pnpm install
 pnpm tauri dev          # run the app with hot reload
 pnpm typecheck
 cargo test --manifest-path src-tauri/Cargo.toml   # git sync tests (needs git)
-pnpm tauri build --no-bundle   # release build: src-tauri/target/release/tachdown.exe
+pnpm tauri build --no-bundle   # release build: src-tauri/target/release/tachypad.exe
 ```
 
 The app icon is generated from `src-tauri/app-icon.svg` with `pnpm tauri icon src-tauri/app-icon.svg` (then delete the `icons/android` and `icons/ios` folders it also makes).

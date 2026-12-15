@@ -1,4 +1,4 @@
-//! File access for Tachdown. The folder on disk is the only store: no database,
+//! File access for Tachypad. The folder on disk is the only store: no database,
 //! no index files, nothing written into the folder except the notes themselves.
 //! Paths crossing the bridge are relative to the open folder, with `/` separators.
 
@@ -104,7 +104,7 @@ fn write_note(root: String, path: String, content: String) -> Result<u64, String
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let tmp = target.with_extension("md.tachdown-tmp");
+    let tmp = target.with_extension("md.tachypad-tmp");
     fs::write(&tmp, content.as_bytes()).map_err(|e| e.to_string())?;
     fs::rename(&tmp, &target).map_err(|e| {
         let _ = fs::remove_file(&tmp);
@@ -268,7 +268,7 @@ fn watch_folder(app: AppHandle, state: State<WatchState>, root: String) -> Resul
             .paths
             .iter()
             .filter_map(|p| to_rel(&emit_root, p))
-            .filter(|rel| !rel.ends_with(".tachdown-tmp") && !rel.split('/').any(skip_dir))
+            .filter(|rel| !rel.ends_with(".tachypad-tmp") && !rel.split('/').any(skip_dir))
             .collect();
         if !changed.is_empty() {
             let _ = app.emit("folder-changed", changed);
@@ -284,19 +284,24 @@ fn watch_folder(app: AppHandle, state: State<WatchState>, root: String) -> Resul
 pub fn run() {
     tauri::Builder::default()
         // Must come first: a second launch just brings the running window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| desktop::show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| desktop::second_launch(app, args)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![desktop::AUTOSTART_ARG]),
+        ))
         .plugin(desktop::global_shortcut_plugin())
         .manage(WatchState::default())
         .manage(git::SyncLock::default())
         .manage(desktop::HotkeyError::default())
+        .manage(desktop::LaunchPath::default())
         .setup(|app| Ok(desktop::setup(app)?))
         .invoke_handler(tauri::generate_handler![
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
             read_theme_file, save_image, web::fetch_page_head,
             git::git_status, git::git_sync,
-            desktop::hotkey_error, desktop::quit_app
+            desktop::hotkey_error, desktop::quit_app, desktop::launch_path
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Tachdown");
+        .expect("error while running Tachypad");
 }

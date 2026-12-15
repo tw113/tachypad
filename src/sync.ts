@@ -186,7 +186,7 @@ export function createSync(host: SyncHost) {
       await update(true);
       if (auto() && active()) syncNow();
     },
-    /** A note was saved by Tachdown. */
+    /** A note was saved by Tachypad. */
     saved() { if (!active()) return; updateSoon(); scheduleAuto(); },
     /** Files changed on disk (another app, or a pull). */
     changed() { if (active() && !syncing) updateSoon(); },

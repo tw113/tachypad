@@ -14,7 +14,7 @@ pub async fn fetch_page_head(url: String) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(6))
         .redirect(reqwest::redirect::Policy::limited(5))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Tachdown")
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Tachypad")
         .build()
         .map_err(|e| e.to_string())?;
     let mut res = client

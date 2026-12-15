@@ -702,6 +702,7 @@ function renderList() {
   const scroll = list.scrollTop;
   const byFolder = groupBy === 'folder';
   const frag = document.createDocumentFragment();
+  if (byFolder && root && namingFolder) frag.append(folderInput());
   let empties = 0, hidden = 0;
   for (const g of groupNotes([...notes.values()], folders, groupBy)) {
     if (byFolder && g.folder && !g.notes.length) {
@@ -746,44 +747,38 @@ function renderList() {
     }
     frag.append(box);
   }
-  if (byFolder && root) {
-    if (namingFolder) {
-      const input = el('input', { cls: 'folder-input', placeholder: 'Folder name, then Enter' });
-      input.setAttribute('aria-label', 'New folder name');
-      let done = false;
-      const finish = async (create: boolean) => {
-        if (done) return; done = true; namingFolder = false;
-        const name = input.value.trim().replace(/[\\:*?"<>|]/g, '').replace(/^\/+|\/+$/g, '');
-        if (create && name && root) {
-          justMade.add(name);
-          await invoke('create_folder', { root, path: name }).catch((e) => setSaved('error', String(e)));
-        }
-        await refresh();
-      };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
-      input.addEventListener('blur', () => finish(true));
-      frag.append(input);
-      requestAnimationFrame(() => input.focus());
-    } else {
-      const b = el('button', { cls: 'new-folder' }, '+ New folder');
-      b.addEventListener('click', () => { namingFolder = true; renderList(); });
-      const foot = el('div', { cls: 'folder-foot' }, b);
-      if (empties) {
-        const t = el('button', { cls: 'empty-toggle' }, hideEmpty ? (hidden ? `Show ${hidden} empty` : 'Show empty') : 'Hide empty');
-        t.title = hideEmpty ? `Show the ${hidden} hidden empty folder${hidden === 1 ? '' : 's'}` : `Hide the ${empties} empty folder${empties === 1 ? '' : 's'}`;
-        t.addEventListener('click', () => {
-          hideEmpty = !hideEmpty;
-          store.set('hideEmptyFolders', hideEmpty ? '1' : '0');
-          justMade.clear();
-          renderList();
-        });
-        foot.append(t);
-      }
-      frag.append(foot);
-    }
-  }
+  // Folder tools beside Folder / Date / Tag: only when grouping by folder.
+  $('folder-tools').hidden = !(byFolder && root);
+  const toggle = $('empty-toggle');
+  toggle.hidden = !empties;
+  toggle.setAttribute('aria-pressed', String(hideEmpty));
+  const tip = hideEmpty
+    ? (hidden ? `Show ${hidden} hidden empty folder${hidden === 1 ? '' : 's'}` : 'Show empty folders')
+    : `Hide ${empties} empty folder${empties === 1 ? '' : 's'}`;
+  toggle.dataset.tip = tip;
+  toggle.setAttribute('aria-label', tip);
   list.replaceChildren(frag);
-  list.scrollTop = scroll;
+  list.scrollTop = namingFolder ? 0 : scroll;
+}
+
+/** The name box for a new folder, at the top of the list. */
+function folderInput() {
+  const input = el('input', { cls: 'folder-input', placeholder: 'Folder name, then Enter' });
+  input.setAttribute('aria-label', 'New folder name');
+  let done = false;
+  const finish = async (create: boolean) => {
+    if (done) return; done = true; namingFolder = false;
+    const name = input.value.trim().replace(/[\\:*?"<>|]/g, '').replace(/^\/+|\/+$/g, '');
+    if (create && name && root) {
+      justMade.add(name);
+      await invoke('create_folder', { root, path: name }).catch((e) => setSaved('error', String(e)));
+    }
+    await refresh();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+  input.addEventListener('blur', () => finish(true));
+  requestAnimationFrame(() => input.focus());
+  return input;
 }
 
 // ---------- Switcher (Ctrl+P) ----------
@@ -877,6 +872,13 @@ document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b
   renderTop();
   renderList();
 }));
+$('new-folder').addEventListener('click', () => { if (namingFolder) return; namingFolder = true; renderList(); });
+$('empty-toggle').addEventListener('click', () => {
+  hideEmpty = !hideEmpty;
+  store.set('hideEmptyFolders', hideEmpty ? '1' : '0');
+  justMade.clear();
+  renderList();
+});
 
 window.addEventListener('keydown', (e) => {
   if (zoom.onKey(e)) return;

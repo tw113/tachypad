@@ -1,8 +1,10 @@
-# Tachypad
+# <img src="src-tauri/icons/128x128.png" alt="" width="36"> Tachypad
 
 A small, fast Markdown notes app for Windows. Open any folder and its `.md` files are your notes. They stay ordinary files, so the same folder works in another editor, in git, and on GitHub.
 
 **[Download the installer](https://github.com/tw113/jot/releases/latest)** · Windows 10 and 11
+
+<img src="docs/welcome-settings.png" alt="Tachypad's welcome page in the dark theme. The sidebar lists notes, and the settings menu is open to text size, Light and Dark themes, and Start with Windows." width="780">
 
 ## Install
 
@@ -36,6 +38,8 @@ Drag a note onto a folder to move the file. Markdown links that point at it are 
 - **Smart paste.** A URL becomes a link titled with the page's name. Cells copied from Excel become a Markdown table. Rich text from a web page, Word, Outlook, or Google Docs becomes Markdown. **Ctrl+Shift+V** pastes the clipboard as plain text.
 - **Text size.** **Ctrl** and **+** or **−**. The size is remembered.
 - **Themes.** Light and Dark are built in. Any [VS Code color theme](https://code.visualstudio.com/docs/configure/themes) (`.json`) can be added from the theme menu, including its Markdown syntax colors.
+
+<img src="docs/editing.png" alt="A note open in Tachypad. Headings and a bullet list are shown as formatted text, and the line with the cursor shows the Markdown link for a pasted image." width="780">
 
 ## Finding a note
 

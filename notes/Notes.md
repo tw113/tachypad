@@ -5,17 +5,13 @@ Features lined up for Tachypad. No particular order. Tick one off when it ships.
 ## Ideas
 
 - [ ] **Split panes**: two notes side by side, or the formatted view and the Markdown of the same note.
-- [ ] **intro and teaching methods**: have things in the app that teaches how to use it, and documentation. help section? Feature list?
-- [ ] **One workspace for all folders**: every recent folder in the sidebar at once, with Ctrl+P and search across them (the switcher already keeps the list).
-- [ ] **Installer**: Start-menu entry and "Start with Windows" (NSIS is already set up in the Tauri config).
-- [ ] **Remember the window's size and position** between launches.
+- [ ] **One workspace for all folders**: every recent folder in the sidebar at once, with Ctrl+P and search across them (the folder menu already keeps the recent list).
+- [ ] **Remember the window's size and position** between launches. The sidebar width is already remembered.
 - [ ] **Tasks across the folder**: one view of every unchecked `- [ ]` in all notes; click to jump to it or tick it off there.
-- [ ] **Explorer integration**: "Open folder in Tachypad" on the right-click menu, and a preview of `.md` files in File Explorer's preview pane.
-- [ ] **Merge on outside edits**: when a note changes on disk while you are editing it, show a simple merge instead of keeping only one version.
-- [ ] **Ctrl+P shows the matching line** under each result.
-- [ ] **Escape hides the window** after Ctrl+Alt+J brings it up (Escape already closes menus, so this needs care).
+- [ ] **Merge on outside edits**: when a note changes on disk while you are editing it, show a simple merge instead of keeping only one version. Today, unsaved typing wins and a saved note is replaced by the copy on disk. Git sync already keeps both copies when two machines edit the same note.
+- [ ] **Ctrl+P shows the matching line** under each result. The preview beside the list shows the start of the note, not the line that matched.
+- [ ] **Escape hides the window** after Ctrl+Alt+J brings it up. Escape already closes menus, the switcher and the welcome page, so this needs care.
 - [ ] **Stale sync nudge**: turn the waiting-changes ring orange only when changes have gone unsynced for a long time.
-- [ ] **Render tables in Preview**: smart paste writes Markdown tables, but Preview still shows them as raw `|` text.
 
 ## Design rules to keep
 
@@ -24,7 +20,11 @@ Features lined up for Tachypad. No particular order. Tick one off when it ships.
 
 ## Done
 
-- [x] **Welcome page** with steps, tips and shortcuts; F1 or the ? button reopens it
+- [x] **Welcome page** with steps, tips and shortcuts; F1 or the ? button reopens it. This is the in-app intro and shortcut list.
+- [x] **Tables in Preview**: a Markdown table draws as a table. The source shows while the cursor is in it, and clicking a cell edits that cell.
+- [x] **Installer**: the NSIS setup adds a Start menu shortcut, and Settings has Start with Windows (Tachypad starts in the tray).
+- [x] **Explorer**: "Open in Tachypad" on a folder's right-click menu, and `.md` files use Windows' text preview in the preview pane unless another app already set one.
+- [x] **Git conflicts keep both versions**: the other machine's text stays in the note and yours is saved as `note (conflict YYYY-MM-DD).md`
 - [x] Paste or drop images into notes
 - [x] Save and sync status icons in the sidebar corner, with a settings menu
 - [x] Tray icon and the Ctrl+Alt+J quick-note hotkey

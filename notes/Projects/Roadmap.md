@@ -1,4 +1,4 @@
-# Notes
+# Roadmap
 
 Features lined up for Tachypad. No particular order. Tick one off when it ships.
 

@@ -5,6 +5,7 @@
     "type":  "module",
     "scripts":  {
                     "dev":  "vite",
+                    "demo":  "VITE_BROWSER_DEMO=1 vite",
                     "build":  "tsc --noEmit \u0026\u0026 vite build",
                     "tauri":  "tauri",
                     "typecheck":  "tsc --noEmit",

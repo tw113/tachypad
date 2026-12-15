@@ -201,6 +201,7 @@ function replaceDoc(text: string) {
 }
 
 function openNote(path: string | null, push = true) {
+  hideWelcome();
   flushSave();
   if (sel) states.set(sel, view.state);
   if (push && sel && sel !== path) hist.push(sel);
@@ -226,6 +227,7 @@ function back() {
 }
 
 function setRaw(on: boolean) {
+  hideWelcome();
   raw = on;
   store.set('raw', on ? '1' : '0');
   document.body.classList.toggle('raw', on);
@@ -289,15 +291,13 @@ async function loadFolder(path: string) {
     rememberFolder(path);
     $('folder-name').textContent = baseName(path.replace(/\\/g, '/')) || path;
     $('folder').title = path;
-    $('welcome').hidden = true;
     const lastNote = store.get('lastNote:' + path);
     const newest = [...notes.values()].sort((a, b) => b.mtime - a.mtime)[0];
     openNote(lastNote && notes.has(lastNote) ? lastNote : newest ? newest.path : null, false);
     sync.opened();
   } catch (err) {
     root = null;
-    $('welcome').hidden = false;
-    $('welcome').querySelector('p')!.textContent = `Could not open ${path}: ${err}`;
+    showWelcome(`Could not open ${path}: ${err}`);
   }
 }
 
@@ -406,6 +406,7 @@ function showTitle() {
 }
 
 function editTitle() {
+  hideWelcome();
   titleEl.focus();
   titleEl.select();
 }
@@ -649,6 +650,36 @@ for (const ev of ['mouseover', 'focusin'] as const) {
 document.addEventListener('focusout', hideTip);
 document.addEventListener('mousedown', hideTip);
 
+// ---------- Welcome and tips: shown until a folder is open, then from the ? button or F1 ----------
+
+function showWelcome(error = '') {
+  closeMenu();
+  search.close(); // its results act on the note this page covers
+  $('welcome-msg').textContent = error;
+  $('welcome-msg').hidden = !error;
+  $('welcome-back').hidden = !root;
+  $('welcome-open').className = root ? 'secondary' : 'primary';
+  // The note underneath stays open, but can't be typed in or tabbed to.
+  for (const covered of [document.querySelector<HTMLElement>('.doc')!, $('note-actions')]) covered.inert = true;
+  $('welcome').hidden = false;
+  $('welcome').scrollTop = 0;
+  $('help-btn').setAttribute('aria-expanded', 'true');
+  $('welcome').focus();
+}
+/** Uncovers the note. Does nothing until a folder is open, since there is no note to show. */
+function hideWelcome() {
+  if (!root || $('welcome').hidden) return;
+  for (const covered of [document.querySelector<HTMLElement>('.doc')!, $('note-actions')]) covered.inert = false;
+  $('welcome').hidden = true;
+  $('help-btn').setAttribute('aria-expanded', 'false');
+}
+function toggleWelcome() {
+  if ($('welcome').hidden) return showWelcome();
+  if (!root) return;
+  hideWelcome();
+  if (sel) view.focus(); else titleEl.focus();
+}
+
 // ---------- Rendering ----------
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -811,6 +842,7 @@ const search = createSearch({
 /** Ctrl+F / Ctrl+Shift+F: starts from the selected text when it is a short single line. */
 function openSearch(scope: 'note' | 'all') {
   if (!root) return;
+  hideWelcome();
   const { from, to } = view.state.selection.main;
   const picked = view.hasFocus && to > from && to - from <= 100 ? view.state.sliceDoc(from, to) : '';
   const text = picked && !picked.includes('\n') ? (/\s/.test(picked.trim()) ? `"${picked.trim()}"` : picked.trim()) : undefined;
@@ -864,6 +896,8 @@ $('v-preview').addEventListener('click', () => setRaw(false));
 $('v-raw').addEventListener('click', () => setRaw(true));
 $('folder').addEventListener('click', (e) => { e.stopPropagation(); folderMenu(); });
 $('welcome-open').addEventListener('click', pickFolder);
+$('welcome-back').addEventListener('click', toggleWelcome);
+$('help-btn').addEventListener('click', toggleWelcome);
 $('new-note').addEventListener('click', () => root && openNote(null));
 document.querySelectorAll<HTMLButtonElement>('#groupby button').forEach((b) => b.addEventListener('click', () => {
   groupBy = b.dataset.by as GroupBy;
@@ -886,6 +920,9 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (mod && k === 'p') { e.preventDefault(); openSwitcher(); }
   else if (mod && k === 'f') { e.preventDefault(); openSearch(e.shiftKey || !sel ? 'all' : 'note'); }
+  else if (e.key === 'F1') { e.preventDefault(); if ($('switcher').hidden && !document.querySelector('.modal')) toggleWelcome(); }
+  else if (e.key === 'Escape' && root && !$('welcome').hidden && $('switcher').hidden
+    && !document.querySelector('.menu, .modal') && !(e.target as Element).closest('input')) { e.preventDefault(); toggleWelcome(); }
   else if (e.key === 'F3') { e.preventDefault(); search.step(e.shiftKey ? -1 : 1); }
   else if (mod && k === 'n') { e.preventDefault(); if (root) openNote(null); }
   else if (mod && k === 'e') { e.preventDefault(); setRaw(!raw); }
@@ -1096,7 +1133,7 @@ listen<string>('open-path', (e) => openPath(e.payload));
   const last = store.get('root');
   if (launch) openPath(launch);
   else if (last) loadFolder(last);
-  else $('welcome').hidden = false;
+  else showWelcome();
 });
 
 // Lets the browser test page reach the editor; dropped from production builds.

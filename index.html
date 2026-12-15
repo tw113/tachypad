@@ -124,6 +124,9 @@
               </span>
             </button>
           </div>
+          <button id="help-btn" class="stat help-btn" aria-label="Welcome and tips" aria-expanded="false" data-tip="Tips and shortcuts (F1)">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.4a2.7 2.7 0 1 1 4 2.4c-.9.5-1.4 1-1.4 2"/><path d="M12 17v.01" stroke-width="2.2"/></svg>
+          </button>
           <button id="settings-btn" class="stat settings-btn" aria-haspopup="menu" aria-label="Settings" data-tip="Settings">
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
               <defs><mask id="m-gear"><path d="M10.19 5.24L10.63 2.80L13.37 2.80L13.81 5.24A7.0 7.0 0 0 1 15.50 5.94L17.53 4.52L19.48 6.47L18.06 8.50A7.0 7.0 0 0 1 18.76 10.19L21.20 10.63L21.20 13.37L18.76 13.81A7.0 7.0 0 0 1 18.06 15.50L19.48 17.53L17.53 19.48L15.50 18.06A7.0 7.0 0 0 1 13.81 18.76L13.37 21.20L10.63 21.20L10.19 18.76A7.0 7.0 0 0 1 8.50 18.06L6.47 19.48L4.52 17.53L5.94 15.50A7.0 7.0 0 0 1 5.24 13.81L2.80 13.37L2.80 10.63L5.24 10.19A7.0 7.0 0 0 1 5.94 8.50L4.52 6.47L6.47 4.52L8.50 5.94A7.0 7.0 0 0 1 10.19 5.24Z" fill="white" stroke="white" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="black"/></mask></defs>
@@ -135,13 +138,53 @@
       </aside>
 
       <section class="editor-wrap" aria-label="Editor">
-        <div id="welcome" class="welcome" hidden>
-          <svg class="welcome-mark" aria-hidden="true" width="70" height="57" viewBox="175.44 233.95 677.79 555.77">
+        <div id="welcome" class="welcome" role="region" aria-label="Welcome and tips" tabindex="-1" hidden>
+          <div class="welcome-in">
+            <header class="welcome-head">
+              <svg class="welcome-mark" aria-hidden="true" width="56" height="46" viewBox="175.44 233.95 677.79 555.77">
             <path fill="currentColor" d="M 304.00 775.12 C 294.18 772.98 282.28 768.26 275.33 763.74 C 267.96 758.95 257.97 748.16 253.29 739.91 C 248.36 731.22 243.74 717.70 241.88 706.47 C 238.78 687.77 240.68 656.82 246.52 630.76 C 262.16 561.07 310.60 466.12 376.61 375.75 C 381.73 368.74 385.74 363.00 385.51 363.00 C 385.29 363.00 380.92 365.28 375.80 368.07 C 356.40 378.64 329.77 390.33 310.00 396.96 C 283.37 405.89 262.30 409.51 241.50 408.71 C 225.78 408.10 218.81 406.59 208.39 401.50 C 192.60 393.79 187.44 381.04 196.31 371.63 C 200.78 366.90 205.92 365.63 213.01 367.51 C 226.43 371.08 242.79 370.38 264.50 365.31 C 312.31 354.14 378.56 319.20 453.37 265.70 C 468.79 254.67 474.00 251.96 485.59 248.94 C 495.99 246.22 512.17 245.95 520.25 248.35 C 530.93 251.52 536.37 259.19 534.06 267.79 C 533.42 270.15 528.95 276.67 522.23 285.04 C 508.81 301.74 498.88 314.77 483.39 336.00 C 412.19 433.58 361.86 523.94 337.65 597.63 C 320.03 651.24 317.33 694.32 330.49 711.58 C 333.64 715.71 340.15 720.26 345.50 722.06 C 347.87 722.86 353.38 723.36 359.00 723.30 C 379.74 723.06 406.32 711.18 439.50 687.32 C 462.64 670.68 479.95 656.09 533.49 608.07 C 578.46 567.75 592.03 556.20 614.00 539.56 C 654.70 508.73 686.66 492.09 719.16 484.82 C 727.93 482.85 732.24 482.51 747.50 482.53 C 767.36 482.57 775.58 484.07 788.75 490.04 C 826.17 507.01 841.23 549.70 825.92 595.41 C 812.65 635.01 777.33 671.45 728.68 695.74 C 706.61 706.76 700.48 707.89 693.17 702.32 C 689.72 699.68 686.06 693.11 686.03 689.50 C 685.98 683.48 688.11 680.00 695.30 674.35 C 707.58 664.70 724.96 646.41 732.25 635.46 C 759.01 595.24 761.19 552.76 737.16 539.68 C 712.36 526.19 671.94 544.72 609.00 598.44 C 597.87 607.94 584.37 619.93 550.89 650.09 C 505.48 690.98 479.74 712.09 452.00 731.18 C 421.42 752.23 387.40 767.97 359.37 774.05 C 345.04 777.16 315.93 777.72 304.00 775.12 Z"/>
           </svg>
-          <h1>Tachypad</h1>
-          <p>Open a folder of Markdown notes. Nothing is added to the folder except your notes.</p>
-          <button id="welcome-open" class="primary">Open folder…</button>
+              <div>
+                <h1>Tachypad</h1>
+                <p>Markdown notes in a folder you choose. Nothing is added to it except your notes and the images you paste.</p>
+              </div>
+            </header>
+            <p id="welcome-msg" class="welcome-msg" role="alert" hidden></p>
+            <div class="welcome-actions">
+              <button id="welcome-back" class="primary" hidden>Back to notes</button>
+              <button id="welcome-open" class="primary">Open folder…</button>
+            </div>
+
+            <h2>Get started</h2>
+            <ol class="welcome-steps">
+              <li><b>Open a folder.</b> Its <code>.md</code> files appear in the sidebar.</li>
+              <li><b>Press <kbd>Ctrl+N</kbd> for a new note.</b> Its title is also its file name.</li>
+              <li><b>Write.</b> Notes save as you type.</li>
+            </ol>
+
+            <h2>Tips</h2>
+            <div class="welcome-tips">
+              <div><h3>Format as you type</h3><p>Start a line with <code>#</code> for a heading, <code>-</code> for a list or <code>- [ ]</code> for a checkbox. Select text to see the format bar.</p></div>
+              <div><h3>Paste almost anything</h3><p>Screenshots, Excel cells and web pages become Markdown. <kbd>Ctrl+Shift+V</kbd> pastes plain text.</p></div>
+              <div><h3>Organize</h3><p>Group notes by folder, date or tag. In the Folder view, drag a note onto a folder to move it.</p></div>
+              <div><h3>Tag</h3><p>Put tags on the last line of a note, like <code>#idea #todo</code>.</p></div>
+              <div><h3>Jot from any app</h3><p><kbd>Ctrl+Alt+J</kbd> opens a new note. Closing the window keeps Tachypad in the tray; quit from the tray icon.</p></div>
+              <div><h3>Sync with git</h3><p>If the folder is in a git repo, <kbd>Ctrl+S</kbd> commits, pulls and pushes your notes.</p></div>
+            </div>
+
+            <h2>Shortcuts</h2>
+            <dl class="welcome-keys">
+              <div><dt><kbd>Ctrl+P</kbd></dt><dd>Jump to a note</dd></div>
+              <div><dt><kbd>Ctrl+E</kbd></dt><dd>Switch Preview / Markdown</dd></div>
+              <div><dt><kbd>Ctrl+F</kbd></dt><dd>Search this note</dd></div>
+              <div><dt><kbd>Ctrl+Shift+F</kbd></dt><dd>Search all notes</dd></div>
+              <div><dt><kbd>F2</kbd></dt><dd>Edit the title</dd></div>
+              <div><dt><kbd>Alt+Left</kbd></dt><dd>Back to the last note</dd></div>
+              <div><dt><kbd>Ctrl+O</kbd></dt><dd>Open a folder</dd></div>
+              <div><dt><kbd>Ctrl +</kbd> <kbd>Ctrl −</kbd></dt><dd>Text size</dd></div>
+              <div><dt><kbd>F1</kbd></dt><dd>Show or hide this page</dd></div>
+            </dl>
+          </div>
         </div>
         <div id="note-actions" class="note-actions" role="toolbar" aria-label="Note actions" hidden></div>
         <div class="doc">

@@ -24,6 +24,7 @@ Features lined up for Tachypad. No particular order. Tick one off when it ships.
 
 ## Done
 
+- [x] **Welcome page** with steps, tips and shortcuts; F1 or the ? button reopens it
 - [x] Paste or drop images into notes
 - [x] Save and sync status icons in the sidebar corner, with a settings menu
 - [x] Tray icon and the Ctrl+Alt+J quick-note hotkey

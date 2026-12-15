@@ -11,6 +11,7 @@ A small, fast Markdown notes app for Windows. Point it at any folder and it list
 - **Search** in the sidebar: **Ctrl+F** searches the open note and **Ctrl+Shift+F** every note. Each word has to appear in a note, "quotes" match a phrase, and you can turn on match case and whole word. Enter / Shift+Enter (or F3) step through matches; clicking one opens the note there.
 - **Lives in the tray**: closing the window keeps Tachypad running in the system tray. **Ctrl+Alt+J** from any app opens it on a new note (press it again to hide it). Quit from the tray icon's menu.
 - **Git sync**: when the notes folder is in a git repo, a status-bar item shows whether it's synced. Ctrl+S (or Sync now) commits the notes folder, pulls and pushes using your installed git and its sign-in. Auto-sync can be turned on per folder. If a note changed on two machines, both versions are kept: the other machine's text stays in the note and yours is saved as `note (conflict YYYY-MM-DD).md`.
+- **Tips and shortcuts**: the welcome page covers the basics; **F1** or the **?** button in the sidebar corner brings it back at any time.
 - **Themes**: Light and Dark built in, and any VS Code color theme (`.json`) can be added from the theme menu, including its Markdown syntax colors.
 
 Built with [Tauri 2](https://tauri.app) and [CodeMirror 6](https://codemirror.net), plain TypeScript and no UI framework.

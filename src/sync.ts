@@ -1,6 +1,6 @@
 // Git sync for the open folder: one title-bar icon with a small menu.
 // Shown only when the folder is inside a git repository. Sync = commit the
-// notes folder, pull, push (see src-tauri/src/git.rs). Auto-sync is off by
+// notes and attachments, pull, push (see src-tauri/src/git.rs). Auto-sync is off by
 // default and set per folder, since a folder might sit inside a repo that
 // shouldn't receive automatic commits.
 
@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 interface GitStatus {
   repo: boolean; gitMissing: boolean; branch: string; upstream: boolean; hasRemote: boolean;
-  changed: number; ahead: number; behind: number; busy: boolean;
+  changed: number; ahead: number; behind: number; toPull: number; toPush: number; busy: boolean;
   repoName: string; remoteHost: string;
 }
 interface SyncResult { committed: number; pushed: boolean; conflicts: string[] }
@@ -30,7 +30,6 @@ const isConflictCopy = (p: string) => / \(conflict \d{4}-\d{2}-\d{2}( \d+)?\)\.m
 
 export function createSync(host: SyncHost) {
   const btn = document.getElementById('sync') as HTMLButtonElement;
-  const countEl = document.getElementById('sync-count')!;
   const repoEl = document.getElementById('sync-repo')!;
   let status: GitStatus | null = null;
   let syncing = false;
@@ -50,32 +49,38 @@ export function createSync(host: SyncHost) {
     status.branch && `branch ${status.branch}`,
   ].filter(Boolean).join(', ');
 
-  /** The icon's color says the state; a number inside it counts what is waiting; the tooltip has the words. */
+  const changes = (n: number, verb: string) => `${n} change${n === 1 ? '' : 's'} ${verb}`;
+  /** Pull and push, each on its own line, and only the side that has something waiting. */
+  function pendingLines() {
+    if (!status) return [];
+    const lines: string[] = [];
+    if (status.toPull) lines.push(changes(status.toPull, 'to pull'));
+    if (status.toPush) lines.push(changes(status.toPush, status.hasRemote ? 'to push' : 'to commit'));
+    return lines;
+  }
+  /** The icon's shape says the state; arrows in the ring say which way changes are waiting; the tooltip has the counts. */
   function render() {
     btn.hidden = !active();
     if (!active() || !status) return;
     const conf = conflicts().length;
-    let kind = '', tip: string, count = 0;
+    const lines = pendingLines();
+    let kind = '', tip: string;
     if (syncing) { kind = 'busy'; tip = 'Syncing: committing, pulling and pushing'; }
     else if (error) { kind = 'warn'; tip = 'Sync failed\n' + error; }
     else if (status.busy) { kind = 'warn'; tip = 'A merge or rebase is unfinished. Finish it in a terminal.'; }
-    else if (conf) { kind = 'warn'; count = conf; tip = `${conf} conflict${conf === 1 ? '' : 's'}: notes edited on two machines. Both versions were kept; merge them and delete the copy.`; }
-    else if (!status.hasRemote) { kind = status.changed ? 'pend' : ''; count = status.changed; tip = status.changed ? `${status.changed} change${status.changed === 1 ? '' : 's'} to commit (no remote)` : 'Committed (no remote)'; }
-    else if (status.changed) { kind = 'pend'; count = status.changed; tip = `${status.changed} change${status.changed === 1 ? '' : 's'} not synced yet`; }
-    else if (status.ahead) { kind = 'pend'; count = status.ahead; tip = `${status.ahead} commit${status.ahead === 1 ? '' : 's'} to push`; }
-    else if (status.behind) { kind = 'pend'; count = status.behind; tip = `${status.behind} change${status.behind === 1 ? '' : 's'} to pull`; }
+    else if (conf) { kind = 'warn'; tip = `${conf} conflict${conf === 1 ? '' : 's'}: notes edited on two machines. Both versions were kept; merge them and delete the copy.`; }
+    else if (lines.length) { kind = 'pend'; tip = lines.join('\n'); }
+    else if (!status.hasRemote) { tip = 'Committed (no remote)'; }
     else { tip = 'Synced' + (lastSync ? ` ${ago(lastSync)}` : ''); }
-    // Waiting changes: a hollow ring with the count; the tooltip has the exact number.
-    const shown = count && !syncing && kind === 'pend' ? String(Math.min(count, 99)) : '';
-    countEl.textContent = shown;
-    const size = shown.length > 1 ? 10 : 12;
-    countEl.setAttribute('font-size', String(size));
-    countEl.setAttribute('y', (12 + size * 0.355).toFixed(2)); // centers the digits' own height
-    countEl.setAttribute('letter-spacing', shown.length > 1 ? '-0.3' : '0');
-    btn.className = 'stat sync-btn ' + kind + (shown ? ' counted' : '');
+    const waiting = kind === 'pend';
+    // Waiting changes: a hollow ring with a down arrow to pull, an up arrow to push, or both.
+    btn.className = 'stat sync-btn ' + kind
+      + (waiting ? ' counted' : '')
+      + (waiting && status.toPull ? ' pull' : '')
+      + (waiting && status.toPush ? ' push' : '');
     repoEl.textContent = status.repoName.split('/').pop() || 'Repository';
     btn.dataset.tip = `${tip}\n${where()}`;
-    btn.setAttribute('aria-label', `Sync: ${tip}`);
+    btn.setAttribute('aria-label', `Sync: ${tip.replace(/\n/g, ', ')}`);
   }
 
   async function update(fetch = false) {
@@ -132,7 +137,8 @@ export function createSync(host: SyncHost) {
     menu.append(head);
     const info = document.createElement('div');
     info.className = 'menu-info' + (error ? ' warn' : '');
-    info.textContent = error ?? (syncing ? 'Syncing…' : lastSync ? `Last synced ${ago(lastSync)}.` : !status.hasRemote ? 'No remote: sync only commits.' : 'Commits your notes, pulls, then pushes.');
+    const lines = pendingLines();
+    info.textContent = error ?? (syncing ? 'Syncing…' : lines.length ? lines.join('\n') : lastSync ? `Last synced ${ago(lastSync)}.` : !status.hasRemote ? 'No remote: sync only commits.' : 'Commits your notes and pasted images, pulls, then pushes.');
     menu.append(info);
     const item = (text: string, onClick: () => void, opts: { checked?: boolean; kbd?: string } = {}) => {
       const b = document.createElement('button');

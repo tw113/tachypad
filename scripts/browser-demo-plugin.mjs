@@ -112,7 +112,7 @@ const MOCK_SCRIPT = `
       if (cmd === 'git_status') {
         return Promise.resolve({
           repo: false, gitMissing: false, branch: '', upstream: false, hasRemote: false,
-          changed: 0, ahead: 0, behind: 0, busy: false, repoName: '', remoteHost: '',
+          changed: 0, ahead: 0, behind: 0, toPull: 0, toPush: 0, busy: false, repoName: '', remoteHost: '',
         });
       }
       if (cmd === 'git_sync') return Promise.resolve({ committed: 0, pushed: false, conflicts: [] });

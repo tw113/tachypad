@@ -5,7 +5,7 @@ A fast Markdown notes app. Open any folder — its `.md` files are your notes. T
 ## Try these
 
 - Open a note from the sidebar, or press **Ctrl+P** to jump by name
-- Press **Ctrl+N** for a new note — the title becomes the filename
+- Press **Ctrl+N** for a new note — the first heading becomes the note’s name. Right-click the note later to rename the file without changing the heading.
 - Notes **save as you type**
 - Toggle **Preview** / **Markdown** with **Ctrl+E**
 

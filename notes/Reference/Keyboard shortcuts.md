@@ -10,7 +10,8 @@ Always one key away.
 | Ctrl+P | Jump to a note |
 | Ctrl+O | Open a folder |
 | Alt+Left | Previous note |
-| F2 | Edit the title |
+| F2 | Jump to the first heading |
+| F2 on a note in the sidebar | Rename the file |
 | F1 | Tips and shortcuts |
 
 ## Editing

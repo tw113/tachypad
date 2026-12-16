@@ -77,18 +77,17 @@ export interface SearchHost {
   notes: () => Note[];
   /** The open note's path, or null for a new note that has no file yet. */
   current: () => string | null;
-  /** A note's text below its title; for the open note, what is in the editor right now. */
+  /** A note's full text; for the open note, what is in the editor right now. */
   body: (path: string | null) => string;
   title: (path: string | null) => string;
   open: (path: string) => void;
-  selectTitle: (from: number, to: number) => void;
   view: EditorView;
   /** Shows the panel in place of the note list, or puts the list back. */
   shown: (on: boolean) => void;
 }
 
 type Scope = 'note' | 'all';
-/** One match: `line` is the line in the note's body (0-based), or -1 for the title; from/to are columns. */
+/** One match: `line` is the line in the note (0-based); from/to are columns. */
 interface Hit { path: string | null; line: number; from: number; to: number }
 interface LineHits { line: number; text: string; hits: Hit[] }
 interface NoteHits { path: string | null; title: string; lines: LineHits[]; count: number }
@@ -118,7 +117,7 @@ export function createSearch(host: SearchHost) {
 
   currentRange = () => {
     const h = hits[cur];
-    if (!h || h.line < 0 || h.path !== host.current()) return null;
+    if (!h || h.path !== host.current()) return null;
     const doc = host.view.state.doc;
     if (h.line + 1 > doc.lines) return null;
     const l = doc.line(h.line + 1);
@@ -157,7 +156,6 @@ export function createSearch(host: SearchHost) {
         }
         if (lh.hits.length) { g.lines.push(lh); g.count += lh.hits.length; }
       };
-      scan(title, -1);
       body.split(/\r?\n/).forEach(scan);
       if (g.count) groups.push(g);
     }
@@ -200,7 +198,7 @@ export function createSearch(host: SearchHost) {
       for (const lh of g.lines) {
         if (rows++ >= 1000) break;
         const i = hits.indexOf(lh.hits[0]);
-        const b = el('button', 'sr-line' + (scope === 'note' ? ' flat' : ''), el('span', 'ln', lh.line < 0 ? 'Title' : String(lh.line + 1)), snippet(lh));
+        const b = el('button', 'sr-line' + (scope === 'note' ? ' flat' : ''), el('span', 'ln', String(lh.line + 1)), snippet(lh));
         b.dataset.first = String(i);
         b.dataset.last = String(i + lh.hits.length - 1);
         b.addEventListener('click', () => go(i, true));
@@ -240,13 +238,9 @@ export function createSearch(host: SearchHost) {
     if (!h) return;
     cur = i;
     if (h.path !== host.current() && h.path) host.open(h.path);
-    if (h.line < 0) {
-      if (focusNote) host.selectTitle(h.from, h.to);
-    } else {
-      const r = currentRange();
-      if (r) host.view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: [EditorView.scrollIntoView(r.from, { y: 'center' }), refresh.of(null)] });
-      if (focusNote) host.view.focus();
-    }
+    const r = currentRange();
+    if (r) host.view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: [EditorView.scrollIntoView(r.from, { y: 'center' }), refresh.of(null)] });
+    if (focusNote) host.view.focus();
     if (!focusNote) input.focus();
     repaint();
     markCurrent();

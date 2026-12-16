@@ -17,7 +17,7 @@
         <button id="back" class="icon-btn" aria-label="Back (Alt+Left)" title="Back (Alt+Left)" disabled>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
         </button>
-        <span id="filename" class="filename" data-tauri-drag-region></span>
+        <span id="filename" class="filename"></span>
       </div>
       <div class="top-mid" data-tauri-drag-region>
         <button id="jump" class="jump">
@@ -114,7 +114,8 @@
                 </g>
                 <g class="g-count">
                   <circle cx="12" cy="12" r="9.2" stroke-width="1.8"/>
-                  <text id="sync-count" x="12" y="16.26" text-anchor="middle" font-size="12" font-weight="900" fill="currentColor" stroke="none" font-family="Segoe UI Variable Text, Segoe UI, sans-serif"></text>
+                  <g class="g-pull"><path d="M12 7.4v9.2"/><path d="M8.7 13.2 12 16.6 15.3 13.2"/></g>
+                  <g class="g-push"><path d="M12 16.6V7.4"/><path d="M8.7 10.8 12 7.4 15.3 10.8"/></g>
                 </g>
                 <rect class="g-fail" width="24" height="24" fill="currentColor" stroke="none" mask="url(#m-sync-failed)"/>
               </svg>
@@ -158,7 +159,7 @@
             <h2>Get started</h2>
             <ol class="welcome-steps">
               <li><b>Open a folder.</b> Its <code>.md</code> files appear in the sidebar.</li>
-              <li><b>Press <kbd>Ctrl+N</kbd> for a new note.</b> Its title is also its file name.</li>
+              <li><b>Press <kbd>Ctrl+N</kbd> for a new note.</b> The first heading becomes the note’s name. The file name starts from that heading; rename the file later from the sidebar if you need a different name.</li>
               <li><b>Write.</b> Notes save as you type.</li>
             </ol>
 
@@ -169,7 +170,7 @@
               <div><h3>Organize</h3><p>Group notes by folder, date or tag. In the Folder view, drag a note onto a folder to move it.</p></div>
               <div><h3>Tag</h3><p>Put tags on the last line of a note, like <code>#idea #todo</code>.</p></div>
               <div><h3>Jot from any app</h3><p><kbd>Ctrl+Alt+J</kbd> opens a new note. Closing the window keeps Tachypad in the tray; quit from the tray icon.</p></div>
-              <div><h3>Sync with git</h3><p>If the folder is in a git repo, <kbd>Ctrl+S</kbd> commits, pulls and pushes your notes.</p></div>
+              <div><h3>Sync with git</h3><p>If the folder is in a git repo, <kbd>Ctrl+S</kbd> commits, pulls and pushes your notes and pasted images.</p></div>
             </div>
 
             <h2>Shortcuts</h2>
@@ -178,7 +179,7 @@
               <div><dt><kbd>Ctrl+E</kbd></dt><dd>Switch Preview / Markdown</dd></div>
               <div><dt><kbd>Ctrl+F</kbd></dt><dd>Search this note</dd></div>
               <div><dt><kbd>Ctrl+Shift+F</kbd></dt><dd>Search all notes</dd></div>
-              <div><dt><kbd>F2</kbd></dt><dd>Edit the title</dd></div>
+              <div><dt><kbd>F2</kbd></dt><dd>Jump to the first heading</dd></div>
               <div><dt><kbd>Alt+Left</kbd></dt><dd>Back to the last note</dd></div>
               <div><dt><kbd>Ctrl+O</kbd></dt><dd>Open a folder</dd></div>
               <div><dt><kbd>Ctrl +</kbd> <kbd>Ctrl −</kbd></dt><dd>Text size</dd></div>
@@ -188,10 +189,6 @@
         </div>
         <div id="note-actions" class="note-actions" role="toolbar" aria-label="Note actions" hidden></div>
         <div class="doc">
-          <div class="title-wrap">
-            <textarea id="title" class="title" rows="1" maxlength="120" spellcheck="true" placeholder="Title" aria-label="Title (also the file name)"></textarea>
-            <div id="title-msg" class="title-msg" role="status"></div>
-          </div>
           <div id="editor" class="editor"></div>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>

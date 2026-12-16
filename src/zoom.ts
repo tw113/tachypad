@@ -1,4 +1,4 @@
-// Two zooms: Text scales the note (title and editor) through the --tz CSS variable; Interface
+// Two zooms: Text scales the note through the --tz CSS variable; Interface
 // scales the whole window through the webview's own zoom, so menus and hit-testing stay right.
 //   Ctrl + / Ctrl - / Ctrl 0            text
 //   Ctrl Shift + / Ctrl Shift - / ... 0  interface
@@ -14,7 +14,7 @@ const inTauri = '__TAURI_INTERNALS__' in window;
 export interface ZoomOptions {
   get: (key: string) => string | null;
   set: (key: string, value: string) => void;
-  /** Text zoom changed: the editor and title need to re-measure. */
+  /** Text zoom changed: the editor needs to re-measure. */
   onTextChange: () => void;
 }
 

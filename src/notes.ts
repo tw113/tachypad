@@ -52,8 +52,9 @@ export function tagEdit(text: string, tags: string[]): { from: number; to: numbe
 
 // ---- Titles and paths ----
 
-// A note's name is its title: the `# H1` on its first line, which is also its
-// file name. The editor shows the title in its own field and the rest as the body.
+// A note's name is the first heading in the file, of any level. The file itself
+// stays ordinary Markdown. The file name is chosen from that heading when the
+// note is first created, and after that the two are independent.
 
 /** Inline Markdown removed: **bold**, `code`, [text](url), images, HTML tags. */
 export function plainTitle(s: string): string {
@@ -73,28 +74,69 @@ export function plainTitle(s: string): string {
 
 export const stemOf = (path: string) => baseName(path).replace(/\.md$/i, '');
 
-/** A note's text split into its `# Title` line (null when line 1 isn't one) and the body after it. */
-export function splitNote(content: string): { title: string | null; body: string } {
-  const m = content.match(/^#[ \t]+(.*?)[ \t]*\r?(\n|$)/);
-  if (!m || !plainTitle(m[1])) return { title: null, body: content };
-  return { title: plainTitle(m[1]), body: content.slice(m[0].length).replace(/^\r?\n/, '') };
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const ATX = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
+const SETEXT = /^ {0,3}(?:=+|-+)[ \t]*$/;
+
+export interface Heading {
+  title: string;
+  from: number;
+  to: number;
 }
 
-/** The file text for a title and body: `# Title`, a blank line, then the body. */
-export const joinNote = (title: string, body: string) => `# ${title}\n` + (body ? '\n' + body : '');
-
-/** What the note is called: its `# Title`, or its file name when it has none. */
-export const titleOf = (n: Note) => splitNote(n.content).title ?? stemOf(n.path);
-
-/** Characters a title can't have, because the title is also the file name. */
-export const BAD_TITLE_CHARS = /[\\/:*?"<>|\u0000-\u001f]/g;
-
-/** Why a title can't be used as a file name, or null. */
-export function badTitle(title: string): string | null {
-  if (!title) return 'A note needs a title.';
-  if (/^\.|\.$/.test(title)) return 'A title can’t start or end with a dot.';
-  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(title)) return 'Windows reserves that name. Try another.';
+/** The first Markdown heading in the note, skipping fenced code. */
+export function firstHeading(content: string): Heading | null {
+  let fence = '';
+  let offset = 0;
+  let prev = '';
+  let prevFrom = 0;
+  for (const line of content.split('\n')) {
+    const raw = line.endsWith('\r') ? line.slice(0, -1) : line;
+    const mark = raw.match(FENCE)?.[1] ?? '';
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = '';
+    } else if (mark) {
+      fence = mark;
+    } else {
+      const atx = raw.match(ATX);
+      if (atx) {
+        const title = plainTitle(atx[1] ?? '');
+        if (title) return { title, from: offset, to: offset + raw.length };
+      } else if (SETEXT.test(raw) && prev.trim() && !ATX.test(prev) && !FENCE.test(prev)) {
+        const title = plainTitle(prev);
+        if (title) return { title, from: prevFrom, to: prevFrom + prev.length };
+      }
+      prev = raw;
+      prevFrom = offset;
+    }
+    offset += line.length + 1;
+  }
   return null;
+}
+
+/** What the note is called: the first heading's text, or its file name when it has none. */
+export const titleOf = (n: Note) => firstHeading(n.content)?.title ?? stemOf(n.path);
+
+/** Characters a file name can't have on Windows. Titles may still use them. */
+export const BAD_FILE_CHARS = /[\\/:*?"<>|\u0000-\u001f]/g;
+
+/** @deprecated Use BAD_FILE_CHARS. Kept so image names still strip the same characters. */
+export const BAD_TITLE_CHARS = BAD_FILE_CHARS;
+
+/** Why a file stem can't be used, or null. */
+export function badFileStem(stem: string): string | null {
+  if (!stem) return 'A file needs a name.';
+  if (/[\\/:*?"<>|\u0000-\u001f]/.test(stem)) return 'A file name can’t contain \\ / : * ? " < > |';
+  if (/^\.|\.$/.test(stem)) return 'A file name can’t start or end with a dot.';
+  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(stem)) return 'Windows reserves that name. Try another.';
+  return null;
+}
+
+/** A file stem taken from a title: drop characters Windows can't use in a name. */
+export function stemFromTitle(title: string): string {
+  const s = title.replace(BAD_FILE_CHARS, '').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '');
+  if (!s || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s)) return 'Untitled';
+  return s.slice(0, 120);
 }
 
 /** The first free `dir/stem.md`, `dir/stem 2.md`, … */

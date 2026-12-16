@@ -42,6 +42,6 @@ const title = note.content.match(/^#\s+(.+)/)?.[1];
 | Ctrl+E | Preview / Markdown |
 | Ctrl+F | Search this note |
 | Ctrl+Shift+F | Search every note |
-| F2 | Edit the title |
+| F2 | Jump to the first heading |
 
 #reference #markdown

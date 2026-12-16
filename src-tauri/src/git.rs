@@ -2,7 +2,9 @@
 //! Using their git means sign-in works exactly as it does in VS Code or a terminal
 //! (Git Credential Manager, SSH keys); Tachypad never sees a password or token.
 //!
-//! Sync = commit everything changed in the notes folder, pull --rebase, push.
+//! Sync = commit notes (`.md`) and the images in `attachments/`, pull --rebase, push.
+//! Other files in the folder are left alone, so a notes folder that sits inside a
+//! code repository cannot commit source by accident.
 //! When the same note was edited on two machines, both versions are kept: the
 //! note gets the other machine's text and this machine's text is saved next to
 //! it as "name (conflict YYYY-MM-DD).md". Nothing is ever lost or left half-merged.
@@ -34,11 +36,14 @@ pub struct GitStatus {
     /// The branch tracks a remote branch.
     upstream: bool,
     has_remote: bool,
-    /// Files changed in the notes folder since the last commit.
+    /// Notes and attachments changed since the last commit.
     changed: u32,
     /// Commits not yet pushed / not yet pulled (as of the last fetch).
     ahead: u32,
     behind: u32,
+    /// Synced files the next sync will bring in, and synced files it will send.
+    to_pull: u32,
+    to_push: u32,
     /// A merge or rebase started outside Tachypad is unfinished.
     busy: bool,
     /// What to call the repository: "owner/name" from the remote, else the repo folder's name.
@@ -113,6 +118,123 @@ fn in_progress(root: &str) -> bool {
     })
 }
 
+/// Notes and the images they embed. Everything else in the folder is ignored by sync.
+fn is_synced(path: &str) -> bool {
+    let p = path.replace('\\', "/");
+    if p.split('/').any(|part| part.starts_with('.') || part == "node_modules") {
+        return false;
+    }
+    let lower = p.to_lowercase();
+    lower.ends_with(".md") || lower == "attachments" || lower.starts_with("attachments/")
+}
+
+/// A git path as a name inside the notes folder, when that file is one sync touches.
+fn synced_name(prefix: &str, path: &str) -> Option<String> {
+    let path = path.replace('\\', "/");
+    let rel = path.strip_prefix(prefix).unwrap_or(&path);
+    is_synced(rel).then(|| rel.to_string())
+}
+
+fn folder_prefix(root: &str) -> String {
+    run(root, &["rev-parse", "--show-prefix"]).unwrap_or_default()
+}
+
+/// Notes and attachments with uncommitted changes.
+fn uncommitted_synced(root: &str, prefix: &str) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let Ok(out) = git(root, &["status", "--porcelain", "-z", "--untracked-files=all", "--", "."]) else { return names };
+    if !out.status.success() {
+        return names;
+    }
+    let mut skip_old = false;
+    for entry in String::from_utf8_lossy(&out.stdout).split('\0').filter(|e| !e.is_empty()) {
+        if skip_old {
+            skip_old = false;
+            continue;
+        }
+        // Rename/copy entries are "XY PATH" and the old path follows as its own field.
+        let code = entry.get(..2).unwrap_or("");
+        if code.starts_with('R') || code.starts_with('C') {
+            skip_old = true;
+        }
+        if let Some(name) = synced_name(prefix, entry.get(3..).unwrap_or("")) {
+            names.insert(name);
+        }
+    }
+    names
+}
+
+/// How many notes or attachments have uncommitted changes.
+fn changed_synced(root: &str) -> u32 {
+    uncommitted_synced(root, &folder_prefix(root)).len() as u32
+}
+
+/// Synced files that differ between two commits. `range` is a git revision range.
+fn diff_synced(root: &str, prefix: &str, range: &str) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let Ok(out) = git(root, &["diff", "--name-only", "-z", range, "--", "."]) else { return names };
+    if !out.status.success() {
+        return names;
+    }
+    for path in String::from_utf8_lossy(&out.stdout).split('\0').filter(|p| !p.is_empty()) {
+        if let Some(name) = synced_name(prefix, path) {
+            names.insert(name);
+        }
+    }
+    names
+}
+
+/// The remote branch to compare with: the upstream, or origin's branch of the same name.
+fn compare_base(root: &str, upstream: bool, has_remote: bool, branch: &str) -> Option<String> {
+    if upstream {
+        return Some("@{upstream}".into());
+    }
+    if !has_remote || branch.is_empty() || branch == "HEAD" || branch.starts_with('(') {
+        return None;
+    }
+    let remote = format!("origin/{branch}");
+    run(root, &["rev-parse", "--verify", "--quiet", &remote]).ok().map(|_| remote)
+}
+
+/// Files a sync would pull, and files it would push: uncommitted notes, plus notes
+/// already committed on only one side. A file edited on both machines counts in both.
+fn pending_synced(root: &str, upstream: bool, has_remote: bool, branch: &str) -> (u32, u32) {
+    let prefix = folder_prefix(root);
+    let mut push = uncommitted_synced(root, &prefix);
+    let mut pull = std::collections::BTreeSet::new();
+    if let Some(base) = compare_base(root, upstream, has_remote, branch) {
+        pull = diff_synced(root, &prefix, &format!("HEAD...{base}"));
+        push.extend(diff_synced(root, &prefix, &format!("{base}...HEAD")));
+    } else if has_remote {
+        // Nothing on the remote to compare with yet: every synced file in HEAD will be pushed.
+        if let Ok(out) = git(root, &["ls-tree", "-r", "--name-only", "-z", "HEAD", "--", "."]) {
+            if out.status.success() {
+                for path in String::from_utf8_lossy(&out.stdout).split('\0').filter(|p| !p.is_empty()) {
+                    if let Some(name) = synced_name(&prefix, path) {
+                        push.insert(name);
+                    }
+                }
+            }
+        }
+    }
+    (pull.len() as u32, push.len() as u32)
+}
+
+/// Stages notes and attachments, then unstages anything else `add -A` picked up.
+fn stage_synced(root: &str) -> Result<Vec<String>, String> {
+    run(root, &["add", "-A", "--", "."])?;
+    let staged = run(root, &["diff", "--cached", "--name-only", "-z", "--", "."])?;
+    let mut keep = Vec::new();
+    for f in staged.split('\0').filter(|f| !f.is_empty()) {
+        if is_synced(f) {
+            keep.push(f.to_string());
+        } else {
+            run(root, &["restore", "--staged", "--", f])?;
+        }
+    }
+    Ok(keep)
+}
+
 fn status(root: &str) -> GitStatus {
     let out = match git(root, &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--", "."]) {
         Ok(o) => o,
@@ -131,12 +253,11 @@ fn status(root: &str) -> GitStatus {
             let mut parts = ab.split(' ');
             st.ahead = parts.next().and_then(|a| a.trim_start_matches('+').parse().ok()).unwrap_or(0);
             st.behind = parts.next().and_then(|b| b.trim_start_matches('-').parse().ok()).unwrap_or(0);
-        } else if ["1 ", "2 ", "u ", "? "].iter().any(|k| entry.starts_with(k)) {
-            // A changed, renamed, conflicted or new file. (A rename's old path follows as its own entry.)
-            st.changed += 1;
         }
     }
+    st.changed = changed_synced(root);
     st.has_remote = run(root, &["remote"]).map(|r| !r.is_empty()).unwrap_or(false);
+    (st.to_pull, st.to_push) = pending_synced(root, st.upstream, st.has_remote, &st.branch);
     let url = run(root, &["remote", "get-url", "origin"]).ok().or_else(|| {
         let first = run(root, &["remote"]).ok()?.lines().next()?.to_string();
         run(root, &["remote", "get-url", &first]).ok()
@@ -230,10 +351,8 @@ fn sync(root: &str) -> Result<SyncResult, String> {
     }
     let mut result = SyncResult::default();
 
-    // 1. Commit everything changed in the notes folder (and only there).
-    run(root, &["add", "-A", "--", "."])?;
-    let staged = run(root, &["diff", "--cached", "--name-only", "-z", "--", "."])?;
-    let files: Vec<&str> = staged.split('\0').filter(|f| !f.is_empty()).collect();
+    // 1. Commit notes and attachments in this folder, and nothing else.
+    let files = stage_synced(root)?;
     if !files.is_empty() {
         let names: Vec<&str> = files.iter().map(|f| f.rsplit('/').next().unwrap_or(f)).collect();
         let msg = if names.len() <= 3 {
@@ -473,6 +592,26 @@ mod tests {
     }
 
     #[test]
+    fn sync_leaves_files_that_are_not_notes() {
+        let s = setup("nontes", "");
+        fs::write(Path::new(&s.a).join("todo.md"), "changed\n").unwrap();
+        fs::write(Path::new(&s.a).join("livepreview.ts"), "export {}\n").unwrap();
+        fs::create_dir_all(Path::new(&s.a).join("attachments")).unwrap();
+        fs::write(Path::new(&s.a).join("attachments").join("pic.png"), [1u8, 2, 3]).unwrap();
+        assert_eq!(status(&s.a).changed, 2, "the script should not count as a waiting change");
+        let r = sync(&s.a).unwrap();
+        assert_eq!(r.committed, 2);
+        let out = git(&s.a, &["status", "--porcelain"]).unwrap();
+        let left = text(&out);
+        assert!(left.contains("livepreview.ts"), "source files should stay uncommitted: {left}");
+        assert!(!left.contains("todo.md") && !left.contains("pic.png"), "{left}");
+        let names = git(&s.a, &["show", "--name-only", "--pretty=format:", "HEAD"]).unwrap();
+        let committed = text(&names);
+        assert!(committed.contains("todo.md") && committed.contains("attachments/pic.png"), "{committed}");
+        assert!(!committed.contains("livepreview.ts"), "{committed}");
+    }
+
+    #[test]
     fn not_a_repo_is_reported() {
         let dir = std::env::temp_dir().join(format!("tachypad-git-test-norepo-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
@@ -492,6 +631,44 @@ mod tests {
         assert_eq!(d("https://dev.azure.com/org/Proj/_git/Notes").as_deref(), Some("Azure DevOps Proj/Notes"));
         assert_eq!(d("C:\\repos\\notes.git"), None);
         assert_eq!(d("/srv/git/notes.git"), None);
+    }
+
+    #[test]
+    fn pull_and_push_are_counted_apart() {
+        let s = setup("counts", "");
+        fs::write(Path::new(&s.a).join("todo.md"), "one\ntwo\n").unwrap();
+        fs::write(Path::new(&s.a).join("from-a.md"), "a\n").unwrap();
+        sync(&s.a).unwrap();
+        sh(Path::new(&s.b), &["fetch", "--quiet"]);
+        fs::write(Path::new(&s.b).join("todo.md"), "one\nfrom b\n").unwrap();
+        fs::write(Path::new(&s.b).join("from-b.md"), "b\n").unwrap();
+        let st = status(&s.b);
+        // todo.md and from-a.md come in; todo.md and from-b.md go out.
+        assert_eq!((st.to_pull, st.to_push), (2, 2), "pull {} push {}", st.to_pull, st.to_push);
+        assert_eq!(status(&s.a).to_push, 0);
+        assert_eq!(status(&s.a).to_pull, 0);
+    }
+
+    #[test]
+    fn an_unpushed_commit_counts_as_a_push() {
+        let s = setup("unpushed", "");
+        fs::write(Path::new(&s.a).join("todo.md"), "committed locally\n").unwrap();
+        sh(Path::new(&s.a), &["add", "todo.md"]);
+        sh(Path::new(&s.a), &["commit", "--quiet", "-m", "local"]);
+        let st = status(&s.a);
+        assert_eq!((st.changed, st.to_pull, st.to_push), (0, 0, 1));
+    }
+
+    #[test]
+    fn counts_stay_inside_the_notes_folder() {
+        let s = setup("count-sub", "notes");
+        let repo_a = Path::new(&s.a).parent().unwrap().to_path_buf();
+        fs::write(repo_a.join("code.txt"), "not a note\n").unwrap();
+        fs::write(Path::new(&s.a).join("todo.md"), "changed\n").unwrap();
+        fs::create_dir_all(Path::new(&s.a).join("attachments")).unwrap();
+        fs::write(Path::new(&s.a).join("attachments").join("pic.png"), [1u8, 2, 3]).unwrap();
+        let st = status(&s.a);
+        assert_eq!((st.to_pull, st.to_push), (0, 2));
     }
 
     #[test]

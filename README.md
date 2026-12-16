@@ -1,6 +1,5 @@
-# Tachypad
-
 ![](attachments/image-20261216-095401.png)
+# Tachypad
 A small, fast Markdown notes app for Windows. Open any folder and its `.md` files are your notes. They stay ordinary files, so the same folder works in another editor, in git, and on GitHub.
 
 <img src="docs/welcome-folders.png" alt="Tachypad in the dark theme. The sidebar groups notes by folder (Ideas, Meetings, Projects, Reference), and Welcome to Tachypad is open in Preview with a sample-library table." width="780">
@@ -21,13 +20,13 @@ The folder you open is the whole library.
 
 ![](attachments/image-20261216-092807.png)
 
-- A note is a `.md` file. The title at the top of the window is the `# Title` line, and leaving that field renames the file to match. **F2** jumps to the title.
+- A note is a `.md` file. The note’s name is the first heading in the file, of any level, using only the readable text. A new note takes its file name from that heading. After the file exists, editing the heading leaves the file name alone, so a note can stay `README.md` with a different heading. Right-click a note in the sidebar, or click the file name in the title bar, to rename the file. **F2** jumps to the first heading.
 - Tags are the last line, written as `#idea #todo`. They show up as chips you can add and remove, and the sidebar can group by them.
 - Pasted or dropped images go in `attachments/` and are linked as `![](attachments/…)`, so they render on GitHub too. Click an image in the note to see its link.
 - Hidden folders (`.git`, `.obsidian`, and the rest) and `node_modules` are skipped. `attachments/` holds images, so it stays out of the note list.
 - Deleting a note sends it to the Recycle Bin.
 - A save is written to a temporary file and renamed into place, so an interrupted save leaves the previous note intact.
-- Formatting, tags, and a renamed title change only the lines they touch. The rest of the file stays as it was. Live preview draws headings, lists, and links on top of that text.
+- Formatting and tags change only the lines they touch. The rest of the file stays as it was. Live preview draws headings, lists, and links on top of that text.
 
 Drag a note onto a folder to move the file. Markdown links that point at it are updated, in that note and in the others, and each link keeps its own style (relative to the note, or to the folder root).
 
@@ -62,11 +61,11 @@ The installer adds **Open in Tachypad** to a folder's right-click menu. In File 
 
 ## Git sync
 
-When the notes folder sits inside a git repository, a status item in the sidebar shows whether it is in sync: changed files, and commits waiting to be pushed or pulled.
+When the notes folder sits inside a git repository, a status item in the sidebar shows whether it is in sync. A down arrow means changes are waiting to be pulled, an up arrow means changes are waiting to be pushed, and hovering shows how many.
 
 ![](attachments/image-20261216-091648.png)
 
-**Ctrl+S**, or Sync now, commits the notes folder, pulls with rebase, and pushes. Auto-sync can be turned on for each folder.
+**Ctrl+S**, or Sync now, commits the `.md` notes and the images in `attachments/`, pulls with rebase, and pushes. Other files in the folder are left uncommitted. Auto-sync can be turned on for each folder.
 
 ![](attachments/image-20261216-091733.png)
 ![](attachments/image-20261216-092452.gif)
@@ -83,7 +82,8 @@ If the same note was edited on two machines, both copies are kept. The other mac
 | Ctrl+E | Preview or Markdown |
 | Ctrl+F | Search this note |
 | Ctrl+Shift+F | Search every note |
-| F2 | Edit the title |
+| F2 | Jump to the first heading |
+| F2 on a note in the sidebar | Rename the file |
 | Alt+Left | Previous note |
 | Ctrl+S | Sync with git |
 | Ctrl+Alt+J | New note from any app |

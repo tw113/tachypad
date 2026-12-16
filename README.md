@@ -39,7 +39,7 @@ Drag a note onto a folder to move the file. Markdown links that point at it are 
 - **Text size.** **Ctrl** and **+** or **−**. The size is remembered.
 - **Themes.** Light and Dark are built in. Any [VS Code color theme](https://code.visualstudio.com/docs/configure/themes) (`.json`) can be added from the theme menu, including its Markdown syntax colors.
 
-![](attachments/image-20261216-112204.png)
+<img src="docs/markdown-preview.png" alt="Markdown examples open in Preview: bold and italic text, lists, checkboxes, a quote, a code block, and a shortcuts table, with tags at the bottom." width="780">
 
 ## Finding a note
 

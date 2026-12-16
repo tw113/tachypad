@@ -66,6 +66,7 @@ When the notes folder sits inside a git repository, a status item in the sidebar
 **Ctrl+S**, or Sync now, commits the notes folder, pulls with rebase, and pushes. Auto-sync can be turned on for each folder.
 
 ![](attachments/image-20261216-091733.png)
+![](attachments/image-20261216-092452.gif)
 ![](attachments/image-20261216-091744.png)
 
 If the same note was edited on two machines, both copies are kept. The other machine's text stays in the note, and yours is saved next to it as `note (conflict YYYY-MM-DD).md`.

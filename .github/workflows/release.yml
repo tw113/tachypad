@@ -1,0 +1,78 @@
+# Builds the Windows installer on GitHub, attests where it came from, and publishes it.
+#
+# To release: set the same new version in src-tauri/tauri.conf.json, src-tauri/Cargo.toml
+# and package.json, commit to main, then push a matching tag:
+#   git tag v0.2.0
+#   git push origin v0.2.0
+#
+# A pull request that changes this file runs the build only. Nothing is published.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+
+permissions:
+  contents: write # create the release
+  id-token: write # sign the attestation
+  attestations: write # store the attestation
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the versions match the tag
+        run: |
+          $versions = [ordered]@{
+            'tauri.conf.json' = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+            'package.json'    = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            'Cargo.toml'      = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $versions['tag'] = $env:GITHUB_REF_NAME.Substring(1) }
+          $versions
+          if (@($versions.Values | Select-Object -Unique).Count -ne 1) { throw 'Versions do not match.' }
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the installer
+        run: pnpm exec tauri build --ci -- --locked
+
+      - name: Attest the installer
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $installer = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($installer.Count -ne 1) { throw "Expected one installer, found $($installer.Count)." }
+          $name = $installer[0].Name
+          @"
+          Download **$name** below and run it. Windows 10 and 11.
+
+          The installer is not code signed, so Windows may show an "unknown publisher" warning. To check that it was built from this repository, use the [GitHub CLI](https://cli.github.com):
+
+          ``````powershell
+          gh attestation verify $name --repo $env:GITHUB_REPOSITORY
+          ``````
+          "@ | Set-Content notes.md
+          gh release create $env:GITHUB_REF_NAME $installer[0].FullName --verify-tag --title "Tachypad $($env:GITHUB_REF_NAME.Substring(1))" --notes-file notes.md --generate-notes

@@ -75,7 +75,6 @@ When the notes folder sits inside a git repository, a status item in the sidebar
 If the same note was edited on two machines, both copies are kept. The other machine's text stays in the note, and yours is saved next to it as `note (conflict YYYY-MM-DD).md`.
 
 ## Shortcuts
-
 | | |
 | --- | --- |
 | Ctrl+N | New note |

@@ -20,7 +20,9 @@ The folder you open is the whole library.
 
 ![](attachments/image-20261216-092807.png)
 
-- A note is a `.md` file. The note’s name is the first heading in the file, of any level, using only the readable text. A new note takes its file name from that heading. After the file exists, editing the heading leaves the file name alone, so a note can stay `README.md` with a different heading. Right-click a note in the sidebar, or click the file name in the title bar, to rename the file. **F2** jumps to the first heading.
+- A note is a `.md` file. The note’s name is the first heading in the file, of any level. Only the readable text counts, so a heading like `# **Plan**` is named Plan. If the file has no heading, the file name is the name.
+- A new note takes its file name from that heading, once. After the file exists, editing the heading leaves the file name alone. `README.md` can keep that name with a heading like `# Tachypad`, and a banner or other lines can sit above the heading.
+- Rename the file from the sidebar’s right-click menu, the Rename button on the open note, a click on the file name in the title bar, or **F2** while a sidebar note is focused. **F2** in the note jumps to the first heading. When the heading and the file name differ, the sidebar shows the file name under the title.
 - Tags are the last line, written as `#idea #todo`. They show up as chips you can add and remove, and the sidebar can group by them.
 - Pasted or dropped images go in `attachments/` and are linked as `![](attachments/…)`, so they render on GitHub too. Click an image in the note to see its link.
 - Hidden folders (`.git`, `.obsidian`, and the rest) and `node_modules` are skipped. `attachments/` holds images, so it stays out of the note list.

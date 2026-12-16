@@ -2,7 +2,7 @@
 
 A small, fast Markdown notes app for Windows. Open any folder and its `.md` files are your notes. They stay ordinary files, so the same folder works in another editor, in git, and on GitHub.
 
-**[Download the installer](https://github.com/tw113/jot/releases/latest)** · Windows 10 and 11
+**[What is Tachygraphy?](https://archive.org/details/bim_eighteenth-century_tachygraphy-the-most-ex_shelton-thomas_1710)**
 
 <img src="docs/welcome-folders.png" alt="Tachypad in the dark theme. The sidebar groups notes by folder (Ideas, Meetings, Projects, Reference), and Welcome to Tachypad is open in Preview with a sample-library table." width="780">
 
@@ -12,9 +12,7 @@ Download the `.exe` installer from [Releases](https://github.com/tw113/jot/relea
 
 Then open a folder. Press **Ctrl+N** for a new note. Notes save as you type.
 
-Git sync is optional. If you want it, install [Git for Windows](https://git-scm.com/download/win). Tachypad runs that git. Sign-in stays with Git Credential Manager or your SSH keys.
-
-Windows 11 includes the [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) runtime Tachypad uses. Current Windows 10 installs include it as well.
+Git sync is optional. Tachypad runs the git that is already installed and signed-in on your PC. [More ↓](#git-sync)
 
 ## The folder is the library
 
@@ -85,31 +83,5 @@ If the same note was edited on two machines, both copies are kept. The other mac
 | F1 | Tips and shortcuts |
 
 With text selected: **Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+U** underline, **Ctrl+Shift+X** strikethrough, **Ctrl+`** inline code, **Ctrl+K** link.
-
-## Build from source
-
-Windows, with the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/): Node, [pnpm](https://pnpm.io), Rust, and the Microsoft C++ build tools.
-
-```powershell
-pnpm install
-pnpm tauri dev          # run the app with hot reload
-pnpm typecheck
-cargo test --manifest-path src-tauri/Cargo.toml   # git sync tests (needs git)
-pnpm tauri build        # installer under src-tauri/target/release/bundle/nsis/
-```
-
-`pnpm demo` runs the UI in a browser against the sample `notes/` folder (no Tauri). Handy for screenshots on a machine that isn't Windows.
-
-`pnpm app` builds a release executable and copies it to `Tachypad.exe` in this folder. Quit Tachypad from the tray first if that file is already running.
-
-The app icon is generated from `src-tauri/app-icon.svg`:
-
-```powershell
-pnpm tauri icon src-tauri/app-icon.svg
-```
-
-Delete the `icons/android` and `icons/ios` folders that command also creates. Tachypad does not ship those.
-
-A long project path can push the Rust build past Windows' 260-character limit. If linking fails with LNK1104, set `CARGO_TARGET_DIR` to a short folder. `.npmrc` uses `node-linker=hoisted` for the same reason.
 
 Built with [Tauri 2](https://tauri.app) and [CodeMirror 6](https://codemirror.net). The interface is plain TypeScript, with no UI framework.

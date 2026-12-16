@@ -63,12 +63,11 @@ The installer adds **Open in Tachypad** to a folder's right-click menu. In File 
 
 When the notes folder sits inside a git repository, a status item in the sidebar shows whether it is in sync. A down arrow means changes are waiting to be pulled, an up arrow means changes are waiting to be pushed, and hovering shows how many.
 
-<new sync ui here
+![](attachments/image-20261216-112933.gif)
 
 **Ctrl+S**, or Sync now, commits the `.md` notes and the images in `attachments/`, pulls with rebase, and pushes. Other files in the folder are left uncommitted. Auto-sync can be turned on for each folder.
 
 ![](attachments/image-20261216-091733.png)
-<new sync gif here
 ![](attachments/image-20261216-091744.png)
 
 If the same note was edited on two machines, both copies are kept. The other machine's text stays in the note, and yours is saved next to it as `note (conflict YYYY-MM-DD).md`.

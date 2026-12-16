@@ -2,9 +2,9 @@
 
 A small, fast Markdown notes app for Windows. Open any folder and its `.md` files are your notes. They stay ordinary files, so the same folder works in another editor, in git, and on GitHub.
 
-**[What is Tachygraphy?](https://archive.org/details/bim_eighteenth-century_tachygraphy-the-most-ex_shelton-thomas_1710)**
-
 <img src="docs/welcome-folders.png" alt="Tachypad in the dark theme. The sidebar groups notes by folder (Ideas, Meetings, Projects, Reference), and Welcome to Tachypad is open in Preview with a sample-library table." width="780">
+
+Tachygraphy (pronounced tuh-KIG-ruh-fee) is the art or practice of rapid writing. [Cool Old Book ↗](https://archive.org/details/bim_eighteenth-century_tachygraphy-the-most-ex_shelton-thomas_1710)
 
 ## Install
 

@@ -18,6 +18,8 @@ Git sync is optional. Tachypad runs the git that is already installed and signed
 
 The folder you open is the whole library.
 
+![](attachments/image-20261216-092807.png)
+
 - A note is a `.md` file. The title at the top of the window is the `# Title` line, and leaving that field renames the file to match. **F2** jumps to the title.
 - Tags are the last line, written as `#idea #todo`. They show up as chips you can add and remove, and the sidebar can group by them.
 - Pasted or dropped images go in `attachments/` and are linked as `![](attachments/…)`, so they render on GitHub too. Click an image in the note to see its link.

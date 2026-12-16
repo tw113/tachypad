@@ -60,9 +60,64 @@ class ImageWidget extends WidgetType {
     wrap.append(img);
     return wrap;
   }
-  // Clicks go to the editor, which puts the cursor on the image's line and shows its Markdown.
+  // Clicks go to the editor, which puts the cursor on the image's line and shows its source.
   ignoreEvent() { return false; }
 }
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function decodeEntities(s: string): string {
+  return s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, body: string) => {
+    if (body[0] !== '#') return ENTITIES[body.toLowerCase()] ?? all;
+    const hex = body[1] === 'x' || body[1] === 'X';
+    const cp = parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10);
+    return cp > 0 && cp <= 0x10FFFF && (cp < 0xD800 || cp > 0xDFFF) ? String.fromCodePoint(cp) : all;
+  });
+}
+
+/** Value of an attribute on a start tag, with entities decoded, or '' if it has none. */
+function attrValue(tag: string, name: string): string {
+  const want = name.toLowerCase();
+  let i = tag.search(/\s/);
+  if (i < 0) return '';
+  while (i < tag.length) {
+    while (i < tag.length && /\s/.test(tag[i])) i++;
+    if (i >= tag.length || tag[i] === '/' || tag[i] === '>') break;
+    const keyAt = i;
+    while (i < tag.length && !/[\s=/>]/.test(tag[i])) i++;
+    const key = tag.slice(keyAt, i).toLowerCase();
+    while (i < tag.length && /\s/.test(tag[i])) i++;
+    let value = '';
+    if (tag[i] === '=') {
+      i++;
+      while (i < tag.length && /\s/.test(tag[i])) i++;
+      const q = tag[i];
+      if (q === '"' || q === "'") {
+        const end = tag.indexOf(q, ++i);
+        value = tag.slice(i, end < 0 ? tag.length : end);
+        i = end < 0 ? tag.length : end + 1;
+      } else {
+        const start = i;
+        while (i < tag.length && !/[\s>]/.test(tag[i])) i++;
+        value = tag.slice(start, i);
+      }
+    }
+    if (key === want) return decodeEntities(value);
+  }
+  return '';
+}
+
+/** Tag text with nested marks (a blockquote marker inside the tag) blanked out. */
+function plainTag(node: SyntaxNode, text: string): string {
+  let out = text;
+  for (let c = node.firstChild; c; c = c.nextSibling) {
+    const a = c.from - node.from, b = c.to - node.from;
+    if (a >= 0 && b <= out.length && b > a) out = out.slice(0, a) + ' '.repeat(b - a) + out.slice(b);
+  }
+  return out;
+}
+
+const IMG_TAG = /<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 
 function activeLines(state: EditorState): Set<number> {
   const lines = new Set<number>();
@@ -97,6 +152,32 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
     let end = to;
     if (withSpace && end < doc.lineAt(from).to && doc.sliceString(end, end + 1) === ' ') end++;
     if (end > from) out.push(hide.range(from, end));
+  };
+  const onLines = (from: number, to: number) => {
+    for (let pos = from; pos < to;) {
+      const line = doc.lineAt(pos);
+      if (active.has(line.number)) return true;
+      pos = line.to + 1;
+    }
+    return false;
+  };
+  // True when the tag was replaced, so a mark nested inside it is not decorated again.
+  const showImage = (from: number, to: number, href: string, alt: string) => {
+    const src = imageSrc(href);
+    if (!src) return false;
+    const widget = new ImageWidget(src, alt);
+    // Away from the cursor the picture replaces the tag; on the cursor's line both show.
+    if (onLines(from, to)) { out.push(Decoration.widget({ widget, side: 1 }).range(to)); return false; }
+    out.push(Decoration.replace({ widget }).range(from, to));
+    return true;
+  };
+  const htmlImages = (from: number, text: string) => {
+    IMG_TAG.lastIndex = 0;
+    for (const m of text.matchAll(IMG_TAG)) {
+      if (m.index === undefined) continue;
+      const href = attrValue(m[0], 'src');
+      if (href) showImage(from + m.index, from + m.index + m[0].length, href, attrValue(m[0], 'alt'));
+    }
   };
 
   for (const { from, to } of view.visibleRanges) {
@@ -133,9 +214,23 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
             out.push(lineClass('cm-codeblock-last').range(doc.lineAt(ref.to).from));
             return;
           }
+          case 'HTMLBlock': {
+            // <img> on its own line, or inside a chunk of HTML. Not inside <pre>, <script>, <style>, or <textarea>.
+            const text = doc.sliceString(ref.from, ref.to);
+            if (!/^<(script|style|textarea|pre)\b/i.test(text)) htmlImages(ref.from, text);
+            return;
+          }
           case 'HTMLTag': {
+            const text = doc.sliceString(ref.from, ref.to);
+            // <img> in a paragraph. The node is the whole tag, including a ">" nested in it.
+            if (/^<img\b/i.test(text)) {
+              const plain = plainTag(node, text);
+              const href = attrValue(plain, 'src');
+              if (href && showImage(ref.from, ref.to, href, attrValue(plain, 'alt'))) return false;
+              return;
+            }
             // <u>text</u> (the format bar's underline): underline it and hide the tags.
-            if (doc.sliceString(ref.from, ref.to).toLowerCase() !== '<u>') return;
+            if (text.toLowerCase() !== '<u>') return;
             let close = node.nextSibling;
             while (close && !(close.name === 'HTMLTag' && doc.sliceString(close.from, close.to).toLowerCase() === '</u>')) close = close.nextSibling;
             if (!close) return;

@@ -60,9 +60,11 @@ The installer adds **Open in Tachypad** to a folder's right-click menu. In File 
 ## Git sync
 
 When the notes folder sits inside a git repository, a status item in the sidebar shows whether it is in sync: changed files, and commits waiting to be pushed or pulled.
+
 ![](attachments/image-20261216-091648.png)
 
 **Ctrl+S**, or Sync now, commits the notes folder, pulls with rebase, and pushes. Auto-sync can be turned on for each folder.
+
 ![](attachments/image-20261216-091733.png)
 ![](attachments/image-20261216-091744.png)
 

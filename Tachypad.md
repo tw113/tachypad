@@ -1,5 +1,6 @@
 # Tachypad
 
+![](attachments/image-20261216-095401.png)
 A small, fast Markdown notes app for Windows. Open any folder and its `.md` files are your notes. They stay ordinary files, so the same folder works in another editor, in git, and on GitHub.
 
 <img src="docs/welcome-folders.png" alt="Tachypad in the dark theme. The sidebar groups notes by folder (Ideas, Meetings, Projects, Reference), and Welcome to Tachypad is open in Preview with a sample-library table." width="780">

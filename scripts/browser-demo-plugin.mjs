@@ -115,6 +115,8 @@ const MOCK_SCRIPT = `
         return Promise.resolve();
       }
       if (cmd === 'fetch_page_head') return Promise.resolve('<title>Example</title>');
+      if (cmd === 'check_update') return Promise.resolve(null);
+      if (cmd === 'open_release') { window.__TACHYPAD_DEMO__.openedRelease = (args && args.version) || ''; return Promise.resolve(); }
       if (cmd === 'git_status') {
         return Promise.resolve({
           repo: false, gitMissing: false, branch: '', upstream: false, hasRemote: false,

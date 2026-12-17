@@ -351,6 +351,14 @@ body:has(.welcome:not([hidden])) .cm-tooltip.cm-formatbar { visibility: hidden; 
 .menu-zoom output { min-width: 42px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; }
 .zoom-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; padding: 6px 14px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 500; pointer-events: none; box-shadow: 0 4px 14px var(--shadow); }
 
+/* A newer release: a small note just above the sidebar's status icons. */
+.update-nudge { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin: 0 8px 4px; padding: 6px 4px 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--widget-bg); font-size: 12.5px; line-height: 1.35; }
+.update-nudge p { flex: 1 1 8em; margin: 0; min-width: 0; }
+.update-nudge .download { height: 28px; flex-shrink: 0; padding: 0 12px; border: 0; border-radius: 7px; background: var(--btn-bg); color: var(--btn-fg); font-size: 12.5px; font-weight: 600; }
+.update-nudge .download:hover { background: var(--btn-hover); }
+.update-nudge .x { width: 26px; height: 26px; flex-shrink: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
+.update-nudge .x:hover { background: var(--hover); color: var(--ink); }
+
 /* Folder switcher (the folder button's menu) */
 .folder-menu { min-width: 240px; }
 .folder-menu button[role="menuitemradio"] { height: auto; min-height: 40px; padding-top: 4px; padding-bottom: 4px; }

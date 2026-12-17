@@ -108,6 +108,12 @@ const MOCK_SCRIPT = `
       if (cmd === 'plugin:autostart|is_enabled') return Promise.resolve(false);
       if (cmd === 'plugin:autostart|enable' || cmd === 'plugin:autostart|disable') return Promise.resolve();
       if (cmd === 'reveal_note') return Promise.resolve();
+      if (cmd === 'open_external') {
+        const url = String((args && args.url) || '');
+        if (!/^(https?:\\/\\/|mailto:)/i.test(url)) return Promise.reject(new Error('Only http, https, and mailto links can be opened.'));
+        window.open(url, '_blank', 'noopener');
+        return Promise.resolve();
+      }
       if (cmd === 'fetch_page_head') return Promise.resolve('<title>Example</title>');
       if (cmd === 'git_status') {
         return Promise.resolve({

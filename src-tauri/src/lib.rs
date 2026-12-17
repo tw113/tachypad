@@ -143,6 +143,27 @@ fn trash_note(root: String, path: String) -> Result<(), String> {
     trash::delete(&target).map_err(|e| e.to_string())
 }
 
+/// http, https, and mailto only. Anything else would be handed to the shell.
+fn external_target(url: &str) -> Result<&str, String> {
+    let url = url.trim();
+    let lower = url.to_ascii_lowercase();
+    let scheme_ok = lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:");
+    let clean = url.len() <= 8000 && !url.chars().any(|c| c.is_control());
+    if !scheme_ok || !clean {
+        return Err("Only http, https, and mailto links can be opened.".into());
+    }
+    Ok(url)
+}
+
+/// Opens a web or mail link in the user's default app.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    let url = external_target(&url)?.to_string();
+    open::that(url).map_err(|e| e.to_string())
+}
+
 /// Opens File Explorer with the note selected.
 #[tauri::command]
 fn reveal_note(root: String, path: String) -> Result<(), String> {
@@ -297,11 +318,32 @@ pub fn run() {
         .manage(desktop::LaunchPath::default())
         .setup(|app| Ok(desktop::setup(app)?))
         .invoke_handler(tauri::generate_handler![
-            list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder,
+            list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder, open_external,
             read_theme_file, save_image, web::fetch_page_head,
             git::git_status, git::git_sync,
             desktop::hotkey_error, desktop::quit_app, desktop::launch_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tachypad");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::external_target;
+
+    #[test]
+    fn web_and_mail_links_can_be_opened() {
+        assert_eq!(external_target("  https://example.com/a ").unwrap(), "https://example.com/a");
+        assert!(external_target("http://example.com").is_ok());
+        assert!(external_target("mailto:qa@example.com?subject=Hi").is_ok());
+    }
+
+    #[test]
+    fn other_links_stay_closed() {
+        assert!(external_target("javascript:alert(1)").is_err());
+        assert!(external_target("file:///C:/Windows/notepad.exe").is_err());
+        assert!(external_target("notes/other.md").is_err());
+        assert!(external_target("https://example.com/\ncalc").is_err());
+        assert!(external_target("").is_err());
+    }
 }

@@ -29,6 +29,22 @@ export function splitRow(line: string, lineFrom: number): Cell[] {
   return cells;
 }
 
+/** A table row has an unescaped pipe. A following paragraph does not, even when the parser keeps it in the table until a blank line. */
+export function isTableRow(line: string): boolean {
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\') { i++; continue; }
+    if (line[i] === '|') return true;
+  }
+  return false;
+}
+
+/** How many leading lines are the table itself. Stops at the first line that is not a row. */
+export function tableLineCount(lines: string[]): number {
+  let n = 0;
+  while (n < lines.length && isTableRow(lines[n])) n++;
+  return n;
+}
+
 function alignOf(cell: string): Align {
   const l = cell.startsWith(':'), r = cell.endsWith(':');
   return l && r ? 'center' : r ? 'right' : l ? 'left' : '';
@@ -97,20 +113,23 @@ function tableDecorations(state: EditorState): DecorationSet {
   syntaxTree(state).iterate({
     enter: (ref) => {
       if (ref.name !== 'Table') return ref.name === 'Document' || ref.name === 'Blockquote' ? undefined : false;
-      const first = doc.lineAt(ref.from), last = doc.lineAt(Math.max(ref.from, ref.to - (doc.sliceString(ref.to - 1, ref.to) === '\n' ? 1 : 0)));
-      // The cursor anywhere in the table shows its Markdown.
-      if (sel.some((r) => r.to >= first.from && r.from <= last.to)) return false;
+      const first = doc.lineAt(ref.from), nodeLast = doc.lineAt(Math.max(ref.from, ref.to - (doc.sliceString(ref.to - 1, ref.to) === '\n' ? 1 : 0)));
       // Tables inside quotes or lists aren't drawn: their line prefixes would need keeping.
       if (first.from !== ref.from && doc.sliceString(first.from, ref.from).trim()) return false;
-      const lines: { text: string; from: number }[] = [];
-      for (let n = first.number; n <= last.number; n++) { const l = doc.line(n); lines.push({ text: l.text, from: l.from }); }
-      if (lines.length < 2) return false;
-      const head = { cells: splitRow(lines[0].text, lines[0].from) };
-      const aligns = splitRow(lines[1].text, lines[1].from).map((c) => alignOf(c.text));
+      const lines: { text: string; from: number; to: number }[] = [];
+      for (let n = first.number; n <= nodeLast.number; n++) { const l = doc.line(n); lines.push({ text: l.text, from: l.from, to: l.to }); }
+      const count = tableLineCount(lines.map((l) => l.text));
+      if (count < 2) return false;
+      const shown = lines.slice(0, count);
+      const end = shown[shown.length - 1].to;
+      // The cursor in the real rows shows the Markdown. A paragraph the parser attached stays text.
+      if (sel.some((r) => r.to >= first.from && r.from <= end)) return false;
+      const head = { cells: splitRow(shown[0].text, shown[0].from) };
+      const aligns = splitRow(shown[1].text, shown[1].from).map((c) => alignOf(c.text));
       while (aligns.length < head.cells.length) aligns.push('');
-      const body = lines.slice(2).map((l) => ({ cells: splitRow(l.text, l.from) }));
-      const widget = new TableWidget(doc.sliceString(first.from, last.to), head, aligns, body);
-      out.push(Decoration.replace({ widget, block: true }).range(first.from, last.to));
+      const body = shown.slice(2).map((l) => ({ cells: splitRow(l.text, l.from) }));
+      const widget = new TableWidget(doc.sliceString(first.from, end), head, aligns, body);
+      out.push(Decoration.replace({ widget, block: true }).range(first.from, end));
       return false;
     },
   });

@@ -1,6 +1,6 @@
 [package]
 name = "tachypad"
-version = "0.1.1"
+version = "0.1.2"
 description = "A Markdown notepad for a plain folder on disk"
 edition = "2021"
 

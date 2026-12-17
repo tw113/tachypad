@@ -65,9 +65,45 @@ pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Where a window sits, in physical pixels.
+struct Frame {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+}
+
+/// Shrinks and shifts `win` so it sits inside `work`. A window that already fits is unchanged.
+fn fitted_frame(win: Frame, work: Frame) -> Frame {
+    let w = win.w.min(work.w);
+    let h = win.h.min(work.h);
+    let x = win.x.max(work.x).min(work.x + work.w as i32 - w as i32);
+    let y = win.y.max(work.y).min(work.y + work.h as i32 - h as i32);
+    Frame { x, y, w, h }
+}
+
+/// Pulls the window inside the monitor's work area. The default size is larger than a 1024×768 screen.
+fn fit_work_area<R: Runtime>(window: &tauri::WebviewWindow<R>) {
+    let Ok(Some(mon)) = window.current_monitor() else { return };
+    let Ok(size) = window.outer_size() else { return };
+    let Ok(pos) = window.outer_position() else { return };
+    let area = mon.work_area();
+    let next = fitted_frame(
+        Frame { x: pos.x, y: pos.y, w: size.width, h: size.height },
+        Frame { x: area.position.x, y: area.position.y, w: area.size.width, h: area.size.height },
+    );
+    if next.w != size.width || next.h != size.height {
+        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(next.w, next.h)));
+    }
+    if next.x != pos.x || next.y != pos.y {
+        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(next.x, next.y)));
+    }
+}
+
 /// Brings the window to the front, restoring it if it was hidden or minimized.
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {
+        fit_work_area(&w);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -148,4 +184,27 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     }
     tray.build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Frame, fitted_frame};
+
+    #[test]
+    fn a_window_larger_than_the_work_area_shrinks_into_it() {
+        let next = fitted_frame(Frame { x: 0, y: 0, w: 1280, h: 820 }, Frame { x: 0, y: 0, w: 1024, h: 728 });
+        assert_eq!((next.x, next.y, next.w, next.h), (0, 0, 1024, 728));
+    }
+
+    #[test]
+    fn a_window_that_fits_stays_where_it_is() {
+        let next = fitted_frame(Frame { x: 40, y: 20, w: 800, h: 600 }, Frame { x: 0, y: 0, w: 1024, h: 728 });
+        assert_eq!((next.x, next.y, next.w, next.h), (40, 20, 800, 600));
+    }
+
+    #[test]
+    fn a_window_past_the_edge_is_pulled_back() {
+        let next = fitted_frame(Frame { x: 900, y: 400, w: 800, h: 600 }, Frame { x: 0, y: 0, w: 1024, h: 728 });
+        assert_eq!((next.x, next.y, next.w, next.h), (224, 128, 800, 600));
+    }
 }

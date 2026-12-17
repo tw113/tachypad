@@ -68,6 +68,8 @@ kbd { font: 12px var(--sans); color: var(--muted); }
 
 /* Side list */
 .side { position: relative; width: var(--side-w, 280px); flex-shrink: 0; display: flex; flex-direction: column; background: var(--soft); border-right: 1px solid var(--line); }
+/* Interface zoom shrinks the CSS viewport. Give the editor room before the sidebar crowds it out. */
+@media (max-width: 720px) { .side { width: min(var(--side-w, 280px), 200px); } }
 .side-head { padding: 12px 10px 10px 8px; display: flex; align-items: center; gap: 6px; }
 .folder-btn { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 600; text-align: left; }
 .folder-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -100,6 +102,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .editor .cm-editor { flex: 1; height: 100%; outline: none; }
 .editor .cm-scroller { font: calc(15px * var(--tz))/1.65 var(--sans); }
 .editor .cm-content { max-width: calc(760px * var(--tz)); margin: 0 auto; padding: 28px 48px 120px; caret-color: var(--cursor); }
+/* The note actions sit on the top right of the editor. Keep the text out from under them. */
+.editor-wrap:has(#note-actions:not([hidden])) .cm-scroller { scroll-padding-right: 8px; }
+.editor-wrap:has(#note-actions:not([hidden])) .cm-content { margin-right: 200px; }
 .editor .cm-line { padding: 0; }
 .editor .cm-cursor { border-left: 2px solid var(--cursor); }
 .editor .cm-selectionBackground, .editor .cm-focused .cm-selectionBackground { background: var(--sel) !important; }
@@ -113,6 +118,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 .cm-live .cm-h1 { font-size: 2em; line-height: 1.3; padding-top: 6px !important; padding-bottom: 6px !important; }
 .cm-live .cm-h2 { font-size: 1.4667em; line-height: 1.35; padding-top: 14px !important; padding-bottom: 2px !important; font-weight: 650; }
 .cm-live .cm-h3 { font-size: 1.2em; line-height: 1.4; padding-top: 10px !important; font-weight: 650; }
+.cm-live .cm-h4 { font-size: 1.07em; line-height: 1.4; padding-top: 8px !important; font-weight: 650; }
+.cm-live .cm-h5 { font-size: 1em; line-height: 1.45; padding-top: 6px !important; font-weight: 650; }
+.cm-live .cm-h6 { font-size: 0.92em; line-height: 1.45; padding-top: 4px !important; font-weight: 650; color: var(--muted); }
+.cm-live .cm-setext-off { height: 0 !important; line-height: 0 !important; padding: 0 !important; overflow: hidden; }
 .cm-live .cm-md-mark { color: var(--faint); font-weight: 400; }
 .cm-live .cm-em { font-style: italic; }
 .cm-live .cm-strong { font-weight: 700; }
@@ -216,7 +225,8 @@ button.stat:not(.warn):hover { color: var(--ink); }
 .sw-item .t { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sw-item .s { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
 .sw-item .s span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sw-preview { flex: 1; min-width: 0; margin: 0; overflow: auto; padding: 20px 26px; font: 13px/1.6 var(--mono); color: var(--muted); white-space: pre-wrap; }
+.sw-preview { flex: 1; min-width: 0; margin: 0; overflow: auto; padding: 20px 26px; font: 13.5px/1.6 var(--sans); color: var(--ink); white-space: pre-wrap; }
+.sw-preview mark.sw-hit { background: var(--find-cur); color: inherit; border-radius: 2px; }
 .sw-none { padding: 10px; font-size: 13px; color: var(--muted); }
 
 /* Theme menu */

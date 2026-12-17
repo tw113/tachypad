@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { Compartment, EditorState, Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
@@ -73,7 +74,7 @@ const live = livePreview({
   },
   allTags: () => Array.from(new Set([...notes.values()].flatMap((n) => tagsOf(n.content)))).sort(),
   imageSrc: (href) => {
-    if (/^(https:|data:image\/)/i.test(href)) return href;
+    if (/^(https?:|data:image\/)/i.test(href)) return href;
     const rel = root ? imagePath(sel ?? '', href) : null;
     return rel ? convertFileSrc(root + '\\' + rel.replace(/\//g, '\\')) : null;
   },
@@ -274,7 +275,7 @@ function setRaw(on: boolean) {
 
 // ---------- Folder ----------
 
-interface FolderData { notes: Note[]; folders: string[] }
+interface FolderData { notes: Note[]; folders: string[]; unreadable?: string[] }
 
 // Recent folders, most recent first. One is open at a time; each remembers its last note.
 const MAX_RECENT = 12;
@@ -311,6 +312,13 @@ async function refresh() {
   }
   for (const p of [...notes.keys()]) if (!seen.has(p) && !dirty.has(p)) notes.delete(p);
   folders = data.folders;
+  const skipped = data.unreadable ?? [];
+  const skippedKey = skipped.join('\n');
+  if (skippedKey && skippedKey !== toldUnreadable) {
+    toldUnreadable = skippedKey;
+    const names = skipped.map((p) => p.split('/').pop()).join(', ');
+    toast(`Skipped ${skipped.length === 1 ? 'a note that is' : skipped.length + ' notes that are'} not UTF-8: ${names}`, 8000);
+  }
   if (sel && !notes.has(sel)) openNote(null, false);
   renderList();
   renderTop();
@@ -321,6 +329,7 @@ async function loadFolder(path: string) {
   try {
     root = path;
     notes.clear(); states.clear(); hist.length = 0; sel = null;
+    toldUnreadable = '';
     await refresh();
     await invoke('watch_folder', { root });
     store.set('root', path);
@@ -455,12 +464,22 @@ document.querySelector('.doc')?.addEventListener('wheel', (e) => zoom.onWheel(e 
 
 // ---------- Note actions (right-click menu and the open note's icon bar) ----------
 
+/** The copy's heading follows its new file name, so the two notes are not identical in the list. */
+function copiedHeading(content: string, title: string): string {
+  const heading = firstHeading(content);
+  if (!heading) return content;
+  const line = content.slice(heading.from, heading.to);
+  const at = line.indexOf(heading.title);
+  if (at < 0) return content;
+  return content.slice(0, heading.from) + line.slice(0, at) + title + line.slice(at + heading.title.length) + content.slice(heading.to);
+}
+
 async function duplicateNote(path: string) {
   const n = notes.get(path);
   if (!root || !n) return;
   await flushSave();
   const to = uniquePath(dirOf(path), stemOf(path), (p) => notes.has(p)); // "Plan" -> "Plan 2"
-  const content = n.content;
+  const content = copiedHeading(n.content, stemOf(to));
   try {
     const mtime = await invoke<number>('write_note', { root, path: to, content });
     notes.set(to, { path: to, content, mtime });
@@ -542,7 +561,20 @@ function placeMenu(menu: HTMLElement, at: { x: number; y: number }) {
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(4, Math.min(at.x, window.innerWidth - r.width - 4))}px`;
   menu.style.top = `${Math.max(4, Math.min(at.y, window.innerHeight - r.height - 4))}px`;
+  wireMenuKeys(menu);
   (menu.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
+}
+
+function wireMenuKeys(menu: HTMLElement) {
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemradio"]')];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[i < 0 ? 0 : (i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[i < 0 ? items.length - 1 : (i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+  });
 }
 
 function showNoteMenu(path: string, at: { x: number; y: number }) {
@@ -651,6 +683,7 @@ function showWelcome(error = '') {
   $('welcome').scrollTop = 0;
   $('help-btn').setAttribute('aria-expanded', 'true');
   $('welcome').focus();
+  renderTop();
 }
 /** Uncovers the note. Does nothing until a folder is open, since there is no note to show. */
 function hideWelcome() {
@@ -658,6 +691,7 @@ function hideWelcome() {
   for (const covered of [document.querySelector<HTMLElement>('.doc')!, $('note-actions')]) covered.inert = false;
   $('welcome').hidden = true;
   $('help-btn').setAttribute('aria-expanded', 'false');
+  renderTop();
 }
 function toggleWelcome() {
   if ($('welcome').hidden) return showWelcome();
@@ -681,7 +715,11 @@ const CHEVRON = '<svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 
 
 function renderTop() {
   const fn = $('filename');
-  if (sel) {
+  if (!$('welcome').hidden && root) {
+    fn.replaceChildren(el('span', { cls: 'name' }, 'Tips'));
+    fn.title = 'Tips and shortcuts';
+    fn.classList.remove('can-rename');
+  } else if (sel) {
     const d = dirOf(sel);
     fn.replaceChildren(el('span', { cls: 'dir' }, d ? d + '/' : ''), el('span', { cls: 'name' }, baseName(sel)));
     fn.title = sel + '\nClick to rename the file';
@@ -707,6 +745,7 @@ function subtitle(n: Note, byFolder: boolean): HTMLElement[] {
 }
 
 let listFrame = 0;
+let toldUnreadable = '';
 function renderListSoon() {
   clearTimeout(listFrame);
   listFrame = window.setTimeout(renderList, 300);
@@ -1096,6 +1135,7 @@ $('settings-btn').addEventListener('click', (e) => {
   const r = $('settings-btn').getBoundingClientRect();
   menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`; // right edge lines up with the gear
   menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+  wireMenuKeys(menu);
   (menu.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
 });
 document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.menu')) closeMenu(); });
@@ -1150,8 +1190,34 @@ async function syncMaxButton() {
   b.setAttribute('aria-label', max ? 'Restore' : 'Maximize');
   b.title = max ? 'Restore' : 'Maximize';
 }
-appWindow.onResized(syncMaxButton);
+let placingWindow = false;
+appWindow.onResized(() => { syncMaxButton(); rememberWindow(); });
+if (typeof appWindow.onMoved === 'function') appWindow.onMoved(() => { rememberWindow(); });
 syncMaxButton();
+restoreWindow();
+
+async function rememberWindow() {
+  if (placingWindow || typeof appWindow.outerSize !== 'function') return;
+  try {
+    const pos = await appWindow.outerPosition();
+    const size = await appWindow.outerSize();
+    store.set('window', JSON.stringify({ x: pos.x, y: pos.y, w: size.width, h: size.height }));
+  } catch { /* the browser demo has no window geometry */ }
+}
+async function restoreWindow() {
+  if (typeof appWindow.setSize !== 'function' || typeof appWindow.outerSize !== 'function') return;
+  const raw = store.get('window');
+  if (!raw) return;
+  try {
+    const s = JSON.parse(raw) as { x: number; y: number; w: number; h: number };
+    if (![s.w, s.h].every((n) => Number.isFinite(n) && n >= 200) || ![s.x, s.y].every((n) => Number.isFinite(n))) return;
+    placingWindow = true;
+    await appWindow.setSize(new PhysicalSize(s.w, s.h));
+    await appWindow.setPosition(new PhysicalPosition(s.x, s.y));
+    await invoke('fit_window');
+  } catch { /* a saved position from another screen is discarded */ }
+  placingWindow = false;
+}
 
 document.body.classList.toggle('raw', raw);
 renderTop();

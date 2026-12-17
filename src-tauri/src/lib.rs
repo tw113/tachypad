@@ -27,6 +27,8 @@ struct Folder {
     notes: Vec<Note>,
     /// Every subfolder, including empty ones, so they can be shown and dropped onto.
     folders: Vec<String>,
+    /// Markdown files that are not UTF-8. They are left on disk and named here.
+    unreadable: Vec<String>,
 }
 
 #[derive(Default)]
@@ -70,7 +72,13 @@ fn scan(root: &Path, dir: &Path, out: &mut Folder) {
             }
             scan(root, &path, out);
         } else if kind.is_file() && name.to_lowercase().ends_with(".md") {
-            let Ok(content) = fs::read_to_string(&path) else { continue };
+            let Ok(bytes) = fs::read(&path) else { continue };
+            let Ok(content) = String::from_utf8(bytes) else {
+                if let Some(rel) = to_rel(root, &path) {
+                    out.unreadable.push(rel);
+                }
+                continue;
+            };
             let mtime = entry
                 .metadata()
                 .and_then(|m| m.modified())
@@ -91,7 +99,7 @@ fn list_folder(root: String) -> Result<Folder, String> {
     if !root_path.is_dir() {
         return Err(format!("folder not found: {root}"));
     }
-    let mut out = Folder { notes: Vec::new(), folders: Vec::new() };
+    let mut out = Folder { notes: Vec::new(), folders: Vec::new(), unreadable: Vec::new() };
     scan(root_path, root_path, &mut out);
     out.folders.sort();
     Ok(out)
@@ -321,7 +329,7 @@ pub fn run() {
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder, open_external,
             read_theme_file, save_image, web::fetch_page_head,
             git::git_status, git::git_sync,
-            desktop::hotkey_error, desktop::quit_app, desktop::launch_path
+            desktop::hotkey_error, desktop::quit_app, desktop::launch_path, desktop::fit_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tachypad");
@@ -329,7 +337,21 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::external_target;
+    use super::{external_target, list_folder};
+
+    #[test]
+    fn a_note_that_is_not_utf8_is_reported() {
+        let dir = std::env::temp_dir().join(format!("tachypad-utf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ok.md"), "# Ok\n").unwrap();
+        std::fs::write(dir.join("bad.md"), [0xff, 0xfe, 0x00, b'x']).unwrap();
+        let folder = list_folder(dir.to_string_lossy().to_string()).unwrap();
+        assert!(folder.notes.iter().any(|n| n.path == "ok.md"));
+        assert!(folder.unreadable.iter().any(|p| p == "bad.md"));
+        assert!(!folder.notes.iter().any(|n| n.path == "bad.md"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 
     #[test]
     fn web_and_mail_links_can_be_opened() {

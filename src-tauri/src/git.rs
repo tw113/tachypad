@@ -360,7 +360,7 @@ fn sync(root: &str) -> Result<SyncResult, String> {
         } else {
             format!("Tachypad: update {} notes", names.len())
         };
-        run(root, &["commit", "--quiet", "--no-verify", "-m", &msg, "--", "."])?;
+        run(root, &["commit", "--quiet", "-m", &msg, "--", "."])?;
         result.committed = files.len() as u32;
     }
 

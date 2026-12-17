@@ -100,6 +100,14 @@ fn fit_work_area<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     }
 }
 
+/// Pulls the open window inside the work area. The page calls this after restoring a saved size.
+#[tauri::command]
+pub fn fit_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        fit_work_area(&w);
+    }
+}
+
 /// Brings the window to the front, restoring it if it was hidden or minimized.
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {

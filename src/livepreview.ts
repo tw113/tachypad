@@ -86,6 +86,16 @@ function activeLines(state: EditorState): Set<number> {
   return lines;
 }
 
+function quoteDepth(node: { name: string; parent: unknown }): number {
+  let depth = 0;
+  let current: { name: string; parent: unknown } | null = node;
+  while (current) {
+    if (current.name === 'Blockquote') depth++;
+    current = (current.parent ?? null) as { name: string; parent: unknown } | null;
+  }
+  return depth;
+}
+
 function rangeActive(doc: { line(n: number): { from: number; to: number } }, active: Set<number>, from: number, to: number): boolean {
   for (const n of active) {
     const line = doc.line(n);
@@ -132,6 +142,10 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
         if (heading) { out.push(lineClass('cm-h cm-h' + heading[1]).range(doc.lineAt(ref.from).from)); return; }
         if (name === 'FrontMatter') { eachLine(ref.from, Math.max(ref.from, ref.to - 1), 'cm-frontmatter'); return false; }
         if (name === 'SetextHeading1' || name === 'SetextHeading2') { out.push(lineClass('cm-h cm-h' + name.slice(-1)).range(doc.lineAt(ref.from).from)); return; }
+        if (name === 'LinkReference') {
+          if (!rangeActive(doc, active, ref.from, ref.to)) eachLine(ref.from, Math.max(ref.from, ref.to - 1), 'cm-ref-off');
+          return false;
+        }
 
         switch (name) {
           case 'HeaderMark': {
@@ -157,8 +171,7 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
             on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to);
             return;
           case 'CodeMark':
-            if (node.parent?.name === 'InlineCode') on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to);
-            else out.push(faint.range(ref.from, ref.to));
+            on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to);
             return;
           case 'FencedCode':
           case 'CodeBlock': {
@@ -218,8 +231,17 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
             out.push(Decoration.mark({ class: 'cm-link', attributes: { 'data-href': target } }).range(ref.from, ref.to));
             return;
           }
-          case 'CodeInfo': out.push(faint.range(ref.from, ref.to)); return;
-          case 'Blockquote': eachLine(ref.from, ref.to, 'cm-quote'); return;
+          case 'CodeInfo': on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to); return;
+          case 'HardBreak': {
+            const slash = doc.sliceString(ref.from, ref.from + 1) === '\\';
+            if (slash) on ? out.push(faint.range(ref.from, ref.from + 1)) : hideMark(ref.from, ref.from + 1);
+            return;
+          }
+          case 'Blockquote': {
+            const depth = Math.min(quoteDepth(node), 3);
+            eachLine(ref.from, ref.to, depth > 1 ? 'cm-quote cm-quote-' + depth : 'cm-quote');
+            return;
+          }
           case 'QuoteMark': on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to, true); return;
           case 'HorizontalRule':
             out.push(lineClass('cm-hr').range(doc.lineAt(ref.from).from));
@@ -342,7 +364,8 @@ class TagBarWidget extends WidgetType {
         else input.value = '';
       };
       input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ',' || e.key === ' ') { e.preventDefault(); commit(true); }
+        if (e.key === 'Enter') { e.preventDefault(); commit(false); }
+        else if (e.key === ',' || e.key === ' ') { e.preventDefault(); commit(true); }
         else if (e.key === 'Escape') { e.preventDefault(); done = true; input.remove(); list.remove(); add.hidden = false; view.focus(); }
         else if (e.key === 'Backspace' && !input.value && this.tags.length) { e.preventDefault(); done = true; reopenTagInput = true; setTags(this.tags.slice(0, -1)); }
       });

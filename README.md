@@ -8,7 +8,7 @@ A small, fast Markdown notes app for Windows. Open any folder and its `.md` file
 
 ## Install
 
-Download the `.exe` installer from [Releases](https://github.com/tw113/tachypad/releases/latest). It installs for the current user and adds a Start menu shortcut. When a newer release is published, Tachypad shows a small note in the corner with a link to download it.
+Download the `.exe` installer from [Releases](https://github.com/tw113/tachypad/releases/latest). It installs for the current user and adds a Start menu shortcut. When a newer release is published, Tachypad shows a small note above the status icons, with a link to download it.
 
 Then open a folder. Press **Ctrl+N** for a new note. Notes save as you type.
 

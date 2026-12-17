@@ -52,7 +52,10 @@ export function watchForUpdate(opts: { inTauri: boolean; onError: (msg: string) 
     close.addEventListener('click', () => hide(release.version));
 
     el.append(text, download, close);
-    document.body.append(el);
+    // Just above the save, sync, help, and settings icons.
+    const foot = document.querySelector('.side-foot');
+    if (foot) foot.before(el);
+    else document.body.append(el);
     card = el;
   }
 

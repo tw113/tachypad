@@ -9,6 +9,7 @@
                     "build":  "tsc --noEmit \u0026\u0026 vite build",
                     "tauri":  "tauri",
                     "typecheck":  "tsc --noEmit",
+                    "test":  "node --experimental-strip-types --test tests/notes.test.ts",
                     "app":  "tauri build --no-bundle && node -e \"try { require('fs').copyFileSync('src-tauri/target/release/tachypad.exe', 'Tachypad.exe'); console.log('Copied to Tachypad.exe') } catch (e) { console.error(e.code === 'EBUSY' ? 'Tachypad.exe is in use: quit Tachypad from the tray, then run pnpm app again.' : e.message); process.exit(1) }\""
                 },
     "dependencies":  {

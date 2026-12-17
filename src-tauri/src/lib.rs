@@ -4,6 +4,7 @@
 
 mod desktop;
 mod git;
+mod update;
 mod web;
 
 use notify::{RecursiveMode, Watcher};
@@ -329,7 +330,8 @@ pub fn run() {
             list_folder, write_note, move_note, trash_note, reveal_note, create_folder, watch_folder, open_external,
             read_theme_file, save_image, web::fetch_page_head,
             git::git_status, git::git_sync,
-            desktop::hotkey_error, desktop::quit_app, desktop::launch_path, desktop::fit_window
+            desktop::hotkey_error, desktop::quit_app, desktop::launch_path, desktop::fit_window,
+            update::check_update, update::open_release
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tachypad");

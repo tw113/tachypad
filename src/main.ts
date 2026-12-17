@@ -17,6 +17,7 @@ import { createSearch, searchHighlight } from './search';
 import { createSync } from './sync';
 import { ActionId, NOTE_ACTIONS, confirmDelete, noteLink, promptRename } from './noteactions';
 import { Theme, applyTheme, builtInThemes, loadVsCodeTheme } from './themes';
+import { watchForUpdate } from './update';
 import {
   BAD_TITLE_CHARS, Note, GroupBy, badFileStem, baseName, dirOf, firstHeading, groupNotes, imagePath, imageStem, relPath,
   resolveLink, rewriteLinksAfterMove, stemFromTitle, stemOf, tagsOf, titleOf, uniquePath, whenLabel,
@@ -1245,3 +1246,5 @@ listen<string>('open-path', (e) => openPath(e.payload));
 
 // Lets the browser test page reach the editor; dropped from production builds.
 if (import.meta.env.DEV) (window as unknown as { tachypadView: EditorView }).tachypadView = view;
+
+watchForUpdate({ inTauri, onError: (msg) => toast(msg) });

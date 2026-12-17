@@ -2,8 +2,10 @@
 // each tag gets a class here, and each class is colored from the theme's tokenColors by
 // looking up the TextMate scopes VS Code's own Markdown grammar gives that piece.
 
-import type { MarkdownConfig } from '@lezer/markdown';
+import type { Input } from '@lezer/common';
+import type { BlockContext, MarkdownConfig } from '@lezer/markdown';
 import { Tag, styleTags, tagHighlighter, tags as t } from '@lezer/highlight';
+import { frontMatterSkip } from './notes';
 
 export interface TokenRule {
   scope?: string | string[];
@@ -14,6 +16,26 @@ export interface TokenRule {
 const md = {
   headerMark: Tag.define(), quoteMark: Tag.define(), listMark: Tag.define(),
   inlineCode: Tag.define(), codeBlock: Tag.define(), codeInfo: Tag.define(), linkLabel: Tag.define(),
+};
+
+/** A leading YAML or TOML block, so its closing `---` is not a rule or a setext heading. */
+export const frontMatterBlock: MarkdownConfig = {
+  defineNodes: [{ name: 'FrontMatter', block: true }],
+  parseBlock: [{
+    name: 'FrontMatter',
+    before: 'HorizontalRule',
+    parse(cx, line) {
+      if (cx.parsedPos !== 0 || line.pos !== 0) return false;
+      const input = (cx as BlockContext & { input: Input }).input;
+      const skip = frontMatterSkip(input.read(0, input.length));
+      if (!skip) return false;
+      while (cx.lineStart < skip) {
+        if (!cx.nextLine()) break;
+      }
+      cx.addElement(cx.elt('FrontMatter', 0, skip));
+      return true;
+    },
+  }],
 };
 
 export const markdownSyntaxTags: MarkdownConfig = {

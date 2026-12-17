@@ -77,6 +77,34 @@ export const stemOf = (path: string) => baseName(path).replace(/\.md$/i, '');
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const ATX = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
 const SETEXT = /^ {0,3}(?:=+|-+)[ \t]*$/;
+const FRONT_OPEN = /^(---|\+\+\+)[ \t]*$/;
+
+const lineBody = (line: string) => (line.endsWith('\r') ? line.slice(0, -1) : line);
+
+/**
+ * Characters to skip at the start of a note that opens with YAML (`---`) or TOML (`+++`)
+ * front matter. The block only counts when the same fence closes it. A lone `---` stays
+ * a horizontal rule, so this returns 0.
+ */
+export function frontMatterSkip(content: string): number {
+  const lines = content.split('\n');
+  const open = FRONT_OPEN.exec(lineBody(lines[0] ?? ''));
+  if (!open) return 0;
+  const fence = open[1];
+  const closes = (line: string) => {
+    const body = lineBody(line);
+    return body.startsWith(fence) && /^[ \t]*$/.test(body.slice(fence.length));
+  };
+  let offset = lines[0].length + 1;
+  for (let i = 1; i < lines.length; i++) {
+    if (closes(lines[i])) {
+      const end = offset + lines[i].length;
+      return end < content.length ? end + 1 : end;
+    }
+    offset += lines[i].length + 1;
+  }
+  return 0;
+}
 
 export interface Heading {
   title: string;
@@ -84,13 +112,16 @@ export interface Heading {
   to: number;
 }
 
-/** The first Markdown heading in the note, skipping fenced code. */
+/** The first Markdown heading in the note, skipping front matter and fenced code. */
 export function firstHeading(content: string): Heading | null {
+  const skip = frontMatterSkip(content);
   let fence = '';
   let offset = 0;
   let prev = '';
   let prevFrom = 0;
   for (const line of content.split('\n')) {
+    const next = offset + line.length + 1;
+    if (offset < skip) { offset = next; continue; }
     const raw = line.endsWith('\r') ? line.slice(0, -1) : line;
     const mark = raw.match(FENCE)?.[1] ?? '';
     if (fence) {

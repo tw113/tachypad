@@ -109,6 +109,7 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
 
         const heading = /^ATXHeading(\d)$/.exec(name);
         if (heading) { out.push(lineClass('cm-h cm-h' + Math.min(3, +heading[1])).range(doc.lineAt(ref.from).from)); return; }
+        if (name === 'FrontMatter') { eachLine(ref.from, Math.max(ref.from, ref.to - 1), 'cm-frontmatter'); return false; }
         if (name === 'SetextHeading1' || name === 'SetextHeading2') { eachLine(ref.from, ref.to, 'cm-h cm-h' + name.slice(-1)); return; }
 
         switch (name) {

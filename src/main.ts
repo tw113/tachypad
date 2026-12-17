@@ -11,7 +11,7 @@ import { livePreview } from './livepreview';
 import { formatBar } from './formatbar';
 import { smartPaste } from './smartpaste';
 import { ZoomKind, createZoom, pct } from './zoom';
-import { markdownHighlighter, markdownSyntaxTags } from './syntax';
+import { frontMatterBlock, markdownHighlighter, markdownSyntaxTags } from './syntax';
 import { createSearch, searchHighlight } from './search';
 import { createSync } from './sync';
 import { ActionId, NOTE_ACTIONS, confirmDelete, noteLink, promptRename } from './noteactions';
@@ -50,7 +50,8 @@ let groupBy = (store.get('groupBy') as GroupBy) || 'folder';
 const collapsed: Record<string, boolean> = JSON.parse(store.get('collapsed') || '{}');
 let hideEmpty = store.get('hideEmptyFolders') === '1';
 const justMade = new Set<string>(); // folders made this session stay visible while empty
-let pending: { path: string; text: string } | null = null;
+/** Text that has not reached disk yet, by note path. A failed write stays here until a later flush. */
+const dirty = new Map<string, string>();
 const awaitingName = new Set<string>(); // new notes still named Untitled until a heading appears
 let saveTimer = 0;
 let applyingExternal = false;
@@ -63,7 +64,10 @@ const live = livePreview({
   openLink: (href) => {
     if (!sel) return;
     const target = resolveLink(sel, href, (p) => notes.has(p));
-    if (target) openNote(target);
+    if (target) { openNote(target); return; }
+    if (/^(https?:\/\/|mailto:)/i.test(href)) {
+      invoke('open_external', { url: href }).catch((e) => toast('Could not open link: ' + e));
+    }
   },
   allTags: () => Array.from(new Set([...notes.values()].flatMap((n) => tagsOf(n.content)))).sort(),
   imageSrc: (href) => {
@@ -131,7 +135,7 @@ function extensions(): Extension[] {
     history(),
     drawSelection(),
     EditorView.lineWrapping,
-    markdown({ base: markdownLanguage, extensions: markdownSyntaxTags }),
+    markdown({ base: markdownLanguage, extensions: [frontMatterBlock, markdownSyntaxTags] }),
     syntaxHighlighting(markdownHighlighter),
     formatBar(),
     keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
@@ -160,30 +164,52 @@ function onEdit(text: string) {
   const n = notes.get(sel)!;
   n.content = text;
   n.mtime = Date.now();
-  pending = { path: sel, text: n.content };
+  dirty.set(sel, n.content);
   setSaved('pending');
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(flushSave, 400);
   renderListSoon();
 }
 
-async function flushSave() {
+// Saves run one after another. A failed write stays in `dirty`, so the next
+// flush (another edit, blur, close, or quit) tries that text again.
+let saveChain: Promise<void> = Promise.resolve();
+
+function flushSave(): Promise<void> {
   clearTimeout(saveTimer);
+  const run = saveChain.then(writeDirty);
+  saveChain = run.then(() => {}, () => {});
+  return run;
+}
+
+async function writeDirty() {
   // Don't write files while git is rewriting them; the save happens right after.
   while (sync.isSyncing()) await new Promise((r) => setTimeout(r, 150));
-  if (!pending || !root) return;
-  const { path, text } = pending;
-  pending = null;
-  try {
-    const mtime = await invoke<number>('write_note', { root, path, content: text });
-    const n = notes.get(path);
-    if (n && n.content === text) n.mtime = mtime;
-    if (!pending) setSaved('saved');
-    sync.saved();
-    await nameFromHeading(path);
-  } catch (err) {
-    setSaved('error', String(err));
+  if (!root || !dirty.size) return;
+  const paths = [...dirty.keys()];
+  let failed = false;
+  let wrote = false;
+  let error = '';
+  for (const path of paths) {
+    const text = dirty.get(path);
+    if (text === undefined || !root) continue;
+    try {
+      const mtime = await invoke<number>('write_note', { root, path, content: text });
+      const n = notes.get(path);
+      if (n && n.content === text) n.mtime = mtime;
+      // A keystroke during the write replaced this text; keep the newer copy queued.
+      if (dirty.get(path) === text) dirty.delete(path);
+      wrote = true;
+      await nameFromHeading(path);
+    } catch (err) {
+      failed = true;
+      error = String(err);
+    }
   }
+  if (wrote) sync.saved();
+  if (!dirty.size) setSaved('saved');
+  else if (failed) setSaved('error', error);
+  else await writeDirty();
 }
 
 /** The save icon: a green check when saved, an amber spinner while writing, red with the error. */
@@ -270,13 +296,13 @@ async function refresh() {
   for (const n of data.notes) {
     seen.add(n.path);
     const mine = notes.get(n.path);
-    if (n.path === sel && pending?.path === sel) continue; // unsaved typing wins
+    if (dirty.has(n.path)) continue; // unsaved typing wins
     if (!mine || mine.content !== n.content) {
       notes.set(n.path, n);
       if (n.path === sel && view.state.doc.toString() !== n.content) replaceDoc(n.content); // changed by another app
     } else mine.mtime = n.mtime;
   }
-  for (const p of [...notes.keys()]) if (!seen.has(p) && !(p === sel && pending)) notes.delete(p);
+  for (const p of [...notes.keys()]) if (!seen.has(p) && !dirty.has(p)) notes.delete(p);
   folders = data.folders;
   if (sel && !notes.has(sel)) openNote(null, false);
   renderList();

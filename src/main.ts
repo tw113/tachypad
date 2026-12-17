@@ -54,6 +54,8 @@ const justMade = new Set<string>(); // folders made this session stay visible wh
 const dirty = new Map<string, string>();
 const awaitingName = new Set<string>(); // new notes still named Untitled until a heading appears
 let saveTimer = 0;
+/** Scroll position for each note, so opening one does not keep the previous note's place. */
+const scrollOf = new Map<string, number>();
 let applyingExternal = false;
 let dragPath: string | null = null;
 
@@ -232,7 +234,10 @@ function replaceDoc(text: string) {
 function openNote(path: string | null, push = true) {
   hideWelcome();
   flushSave();
-  if (sel) states.set(sel, view.state);
+  if (sel) {
+    states.set(sel, view.state);
+    scrollOf.set(sel, view.scrollDOM.scrollTop);
+  }
   if (push && sel && sel !== path) hist.push(sel);
   sel = path && notes.has(path) ? path : null;
   const content = sel ? notes.get(sel)!.content : '';
@@ -240,6 +245,8 @@ function openNote(path: string | null, push = true) {
   if (!state || state.doc.toString() !== content) state = EditorState.create({ doc: content, extensions: extensions() });
   view.setState(state);
   view.dispatch({ effects: liveMode.reconfigure(raw ? [] : live) });
+  const top = sel ? scrollOf.get(sel) ?? 0 : 0;
+  view.scrollDOM.scrollTop = top;
   renderTop();
   renderList();
   if (root && sel) store.set('lastNote:' + root, sel);
@@ -795,7 +802,60 @@ function folderInput() {
 // ---------- Switcher (Ctrl+P) ----------
 
 let swItems: Note[] = [];
+let swWords: string[] = [];
 let swSel = 0;
+
+function plainJumpLine(line: string): string {
+  return line
+    .replace(/^ {0,3}#{1,6}[ \t]+/, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~)([\s\S]+?)\1/g, '$2')
+    .replace(/(^|[^\w])(\*|_)([^\s*_].*?)\2/g, '$1$3')
+    .replace(/`([^`]+)`/g, '$1');
+}
+
+/** The lines around the best match, with the query words marked. */
+function fillJumpPreview(note: Note | undefined, words: string[]) {
+  const pre = $('sw-preview');
+  pre.replaceChildren();
+  if (!note) return;
+  const lines = note.content.split('\n');
+  let at = 0;
+  if (words.length) {
+    let best = 0, score = -1;
+    lines.forEach((line, i) => {
+      const l = line.toLowerCase();
+      const s = words.reduce((n, w) => n + (l.includes(w) ? 1 : 0), 0);
+      if (s > score) { score = s; best = i; }
+    });
+    if (score > 0) at = best;
+  }
+  const start = Math.max(0, at - 3);
+  const slice = lines.slice(start, start + 16);
+  const re = words.length ? new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'ig') : null;
+  slice.forEach((line, i) => {
+    if (i) pre.append(document.createTextNode('\n'));
+    const shown = plainJumpLine(line);
+    if (!re) { pre.append(document.createTextNode(shown)); return; }
+    let last = 0;
+    for (const m of shown.matchAll(re)) {
+      const idx = m.index ?? 0;
+      if (idx > last) pre.append(document.createTextNode(shown.slice(last, idx)));
+      const mark = document.createElement('mark');
+      mark.className = 'sw-hit';
+      mark.textContent = m[0];
+      pre.append(mark);
+      last = idx + m[0].length;
+    }
+    if (last < shown.length) pre.append(document.createTextNode(shown.slice(last)));
+  });
+  const mark = pre.querySelector('mark');
+  if (mark) {
+    const delta = mark.getBoundingClientRect().top - pre.getBoundingClientRect().top;
+    pre.scrollTop += delta - pre.clientHeight / 3;
+  }
+}
 
 function openSwitcher() {
   if (!root) return;
@@ -833,6 +893,7 @@ function closeSwitcher() { $('switcher').hidden = true; view.focus(); }
 
 function renderSwitcher() {
   const words = ($('sw-q') as HTMLInputElement).value.toLowerCase().split(/\s+/).filter(Boolean);
+  swWords = words;
   swItems = [...notes.values()]
     .filter((n) => words.every((w) => n.path.toLowerCase().includes(w) || n.content.toLowerCase().includes(w)))
     .map((n) => ({ n, named: words.every((w) => (n.path + ' ' + titleOf(n)).toLowerCase().includes(w)) }))
@@ -855,7 +916,7 @@ function renderSwitcher() {
 function markSwitcher() {
   $('sw-list').querySelectorAll('.sw-item').forEach((b, i) => b.setAttribute('aria-selected', String(i === swSel)));
   $('sw-list').querySelectorAll('.sw-item')[swSel]?.scrollIntoView({ block: 'nearest' });
-  $('sw-preview').textContent = swItems[swSel]?.content.slice(0, 6000) ?? '';
+  fillJumpPreview(swItems[swSel], swWords);
 }
 
 $('sw-q').addEventListener('input', () => { swSel = 0; renderSwitcher(); });

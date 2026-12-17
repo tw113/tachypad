@@ -65,7 +65,7 @@ function confirmBox(opts: { title: string; message: string; ok: string }): Promi
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); close(false); }
     });
-    requestAnimationFrame(() => ok.focus());
+    requestAnimationFrame(() => cancel.focus());
   });
 }
 

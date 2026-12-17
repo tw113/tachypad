@@ -8,7 +8,7 @@ A small, fast Markdown notes app for Windows. Open any folder and its `.md` file
 
 ## Install
 
-Download the `.exe` installer from [Releases](https://github.com/tw113/jot/releases/latest). It installs for the current user and adds a Start menu shortcut.
+Download the `.exe` installer from [Releases](https://github.com/tw113/tachypad/releases/latest). It installs for the current user and adds a Start menu shortcut.
 
 Then open a folder. Press **Ctrl+N** for a new note. Notes save as you type.
 

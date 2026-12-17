@@ -46,6 +46,12 @@ class CheckboxWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+class BreakWidget extends WidgetType {
+  eq() { return true; }
+  toDOM() { return document.createElement('br'); }
+  ignoreEvent() { return false; }
+}
+
 class ImageWidget extends WidgetType {
   constructor(readonly src: string, readonly alt: string) { super(); }
   eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
@@ -64,6 +70,13 @@ class ImageWidget extends WidgetType {
   ignoreEvent() { return false; }
 }
 
+function linkHref(text: string): string | null {
+  if (/^https?:\/\//i.test(text) || /^mailto:/i.test(text)) return text;
+  if (/^www\./i.test(text)) return 'https://' + text;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'mailto:' + text;
+  return null;
+}
+
 function activeLines(state: EditorState): Set<number> {
   const lines = new Set<number>();
   for (const r of state.selection.ranges) {
@@ -71,6 +84,14 @@ function activeLines(state: EditorState): Set<number> {
     for (let n = a; n <= b; n++) lines.add(n);
   }
   return lines;
+}
+
+function rangeActive(doc: { line(n: number): { from: number; to: number } }, active: Set<number>, from: number, to: number): boolean {
+  for (const n of active) {
+    const line = doc.line(n);
+    if (line.to >= from && line.from <= to) return true;
+  }
+  return false;
 }
 
 function children(node: SyntaxNode): SyntaxNode[] {
@@ -108,13 +129,24 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
         const on = isActive(ref.from);
 
         const heading = /^ATXHeading(\d)$/.exec(name);
-        if (heading) { out.push(lineClass('cm-h cm-h' + Math.min(3, +heading[1])).range(doc.lineAt(ref.from).from)); return; }
+        if (heading) { out.push(lineClass('cm-h cm-h' + heading[1]).range(doc.lineAt(ref.from).from)); return; }
         if (name === 'FrontMatter') { eachLine(ref.from, Math.max(ref.from, ref.to - 1), 'cm-frontmatter'); return false; }
-        if (name === 'SetextHeading1' || name === 'SetextHeading2') { eachLine(ref.from, ref.to, 'cm-h cm-h' + name.slice(-1)); return; }
+        if (name === 'SetextHeading1' || name === 'SetextHeading2') { out.push(lineClass('cm-h cm-h' + name.slice(-1)).range(doc.lineAt(ref.from).from)); return; }
 
         switch (name) {
-          case 'HeaderMark':
-            if (node.parent?.name.startsWith('ATXHeading')) on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to, true);
+          case 'HeaderMark': {
+            const parent = node.parent?.name ?? '';
+            if (parent.startsWith('ATXHeading')) on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to, true);
+            else if (parent.startsWith('SetextHeading') && node.parent) {
+              const show = rangeActive(doc, active, node.parent.from, node.parent.to);
+              if (show) out.push(faint.range(ref.from, ref.to));
+              else out.push(lineClass('cm-setext-off').range(doc.lineAt(ref.from).from));
+            }
+            return;
+          }
+          case 'Escape':
+            // The node is the backslash plus the escaped character. Hide the slash away from the cursor.
+            on ? out.push(faint.range(ref.from, ref.from + 1)) : hideMark(ref.from, ref.from + 1);
             return;
           case 'Emphasis': out.push(Decoration.mark({ class: 'cm-em' }).range(ref.from, ref.to)); return;
           case 'StrongEmphasis': out.push(Decoration.mark({ class: 'cm-strong' }).range(ref.from, ref.to)); return;
@@ -128,21 +160,62 @@ function buildDecorations(view: EditorView, imageSrc: LiveOptions['imageSrc']): 
             if (node.parent?.name === 'InlineCode') on ? out.push(faint.range(ref.from, ref.to)) : hideMark(ref.from, ref.to);
             else out.push(faint.range(ref.from, ref.to));
             return;
-          case 'FencedCode': {
+          case 'FencedCode':
+          case 'CodeBlock': {
             eachLine(ref.from, ref.to, 'cm-codeblock');
             out.push(lineClass('cm-codeblock-first').range(doc.lineAt(ref.from).from));
-            out.push(lineClass('cm-codeblock-last').range(doc.lineAt(ref.to).from));
+            out.push(lineClass('cm-codeblock-last').range(doc.lineAt(Math.max(ref.from, ref.to - 1)).from));
             return;
           }
           case 'HTMLTag': {
-            // <u>text</u> (the format bar's underline): underline it and hide the tags.
-            if (doc.sliceString(ref.from, ref.to).toLowerCase() !== '<u>') return;
+            const raw = doc.sliceString(ref.from, ref.to);
+            const tag = /^<(\/?)([a-zA-Z][\w-]*)\b[^>]*?(\/?)>$/.exec(raw);
+            if (!tag) return;
+            const tagName = tag[2].toLowerCase();
+            const closing = tag[1] === '/';
+            if (tagName === 'br' && !closing) {
+              if (on) out.push(faint.range(ref.from, ref.to));
+              else out.push(Decoration.replace({ widget: new BreakWidget() }).range(ref.from, ref.to));
+              return;
+            }
+            const cls = tagName === 'u' ? 'cm-underline' : tagName === 'b' || tagName === 'strong' ? 'cm-strong' : tagName === 'i' || tagName === 'em' ? 'cm-em' : '';
+            if (!cls || closing) return;
+            const endMark = `</${tagName}>`;
             let close = node.nextSibling;
-            while (close && !(close.name === 'HTMLTag' && doc.sliceString(close.from, close.to).toLowerCase() === '</u>')) close = close.nextSibling;
+            while (close && !(close.name === 'HTMLTag' && doc.sliceString(close.from, close.to).toLowerCase() === endMark)) close = close.nextSibling;
             if (!close) return;
-            if (close.from > ref.to) out.push(Decoration.mark({ class: 'cm-underline' }).range(ref.to, close.from));
+            if (close.from > ref.to) out.push(Decoration.mark({ class: cls }).range(ref.to, close.from));
             if (on) { out.push(faint.range(ref.from, ref.to)); out.push(faint.range(close.from, close.to)); }
             else { hideMark(ref.from, ref.to); hideMark(close.from, close.to); }
+            return;
+          }
+          case 'HTMLBlock': {
+            const text = doc.sliceString(ref.from, ref.to).replace(/\s+$/, '');
+            const wrapped = /^<div>([^<]*)<\/div>$/i.exec(text);
+            if (!wrapped) return;
+            const openEnd = ref.from + '<div>'.length;
+            const closeStart = ref.from + text.length - '</div>'.length;
+            if (on) { out.push(faint.range(ref.from, openEnd)); out.push(faint.range(closeStart, ref.from + text.length)); }
+            else { hideMark(ref.from, openEnd); hideMark(closeStart, ref.from + text.length); }
+            return false;
+          }
+          case 'Autolink': {
+            const kids = children(node);
+            const marks = kids.filter((k) => k.name === 'LinkMark');
+            const url = kids.find((k) => k.name === 'URL');
+            const href = url ? doc.sliceString(url.from, url.to) : '';
+            const target = linkHref(href);
+            if (target && url) out.push(Decoration.mark({ class: 'cm-link', attributes: { 'data-href': target } }).range(url.from, url.to));
+            if (on) { for (const m of marks) out.push(faint.range(m.from, m.to)); }
+            else { for (const m of marks) hideMark(m.from, m.to); }
+            return false;
+          }
+          case 'URL': {
+            if (node.parent && /^(Link|Image|Autolink)$/.test(node.parent.name)) return;
+            const href = doc.sliceString(ref.from, ref.to);
+            const target = linkHref(href);
+            if (!target) return;
+            out.push(Decoration.mark({ class: 'cm-link', attributes: { 'data-href': target } }).range(ref.from, ref.to));
             return;
           }
           case 'CodeInfo': out.push(faint.range(ref.from, ref.to)); return;
